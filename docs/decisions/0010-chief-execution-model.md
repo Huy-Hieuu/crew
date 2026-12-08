@@ -27,6 +27,7 @@ It has no shell, no files, no web access and no `approve` tool.
 
 - The Chief inbox has a cursor that moves only when a turn ends, so a turn that dies is continued from its saved session ([design, section 6.6](../design.md#66-the-chief-inbox-and-wake-protocol)).
 - Anything the Chief must remember between turns is written to the database or to Crew memory.
+- The Chief can set a follow-up timer for itself, so it never stays awake to wait.
 - The part of the system with the most authority reads the least untrusted content.
 - Several events that arrive together are handled in one turn, which keeps the number of turns per goal low.
   A message from the owner is never held back for a batch.

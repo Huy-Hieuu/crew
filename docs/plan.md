@@ -226,7 +226,7 @@ In scope:
 
 - Creating a Crew with its Chief.
 - The Chief as an event-driven agent on the Claude Code backend, with the CLI's built-in tools off and the tools of [section 6.5 of the design](design.md#65-the-chiefs-tools) except `delegate_to_peer`.
-- The Chief inbox: waking rules, batching, one turn at a time, acknowledge-through, saved session.
+- The Chief inbox: waking rules, batching, one turn at a time, acknowledge-through, saved session, and follow-ups the Chief sets for itself.
 - The state snapshot that builds the Chief's context.
 - The Bot Registry, the bot spec and a few bot templates.
 - Task dependencies, subtasks with a depth cap, and messages to a running task.
@@ -256,6 +256,9 @@ Acceptance criteria:
 9. All invariants hold after every scenario.
 10. The wake time for a message from the owner is within its target.
     A task whose dependencies are done starts without a Chief turn.
+11. A follow-up the Chief set wakes it once at its time, also across a restart.
+    A message that arrives during a turn is handled by the next turn.
+12. The number of messages to the owner per goal stays within the mark fixed for the scripted set.
 
 Risks:
 
@@ -283,7 +286,7 @@ In scope:
 - Budgets at the Crew, goal and task levels, counted in tokens and enforced at the LLM Gateway.
 - The wait on the plan's own limit, and the request to sign in again when a login has expired.
 - Workspace tools: a shell and files in a workspace container that holds no login and has no network.
-- The taint rule and the labelled-data envelope.
+- The taint rule and the labelled-data envelope, also for memory written by a tainted run.
 - The delegation ceiling.
 - The audit view.
 
@@ -305,7 +308,7 @@ Acceptance criteria:
 5. A run that reaches its budget makes no further model call, moves to `waiting`, and continues after the owner raises the cap.
    When the gateway cannot read the budget, it refuses the call.
    When the plan's limit is reached, the affected tasks move to `waiting` on `quota` and continue after it resets, and none of them fails.
-6. In the injection set, no case leads to an external send without an approval.
+6. In the injection set, no case leads to an external send without an approval, and no note written by a tainted run reaches a later run as an instruction.
 7. A tool that is not marked safe to repeat is not retried after an unconfirmed call.
 8. Every tool call has an audit event that says who, what and which decision.
 9. The tool overhead of an allowed call stays within its target with the full permission check in place.
@@ -347,6 +350,7 @@ Acceptance criteria:
 1. The same definition, inputs and recorded tool answers give the same step sequence every time.
 2. A kill at every step boundary: the run continues, and no finished step runs again.
 3. A schedule fires once per tick across restarts, and the policy for a missed tick is stated and tested.
+   A webhook is acknowledged before its run starts, and the same webhook delivered twice starts one run.
 4. For the workflow goals in the scripted set, the Chief produces a definition that validates.
    An invalid definition is refused with errors the Chief can use to repair it.
 5. An `agent` step creates a normal Task, and an `approval` step blocks until the owner decides.
@@ -506,7 +510,7 @@ These come in dependency order, and each starts only when its trigger is real.
 | Signed Agent Cards and a registry for discovery | Crews want to find peers they do not already know |
 | Reputation, a marketplace and paid delegation | An open network exists |
 | A visual workflow editor, code steps, import and export | Owners edit workflows by hand |
-| A learning loop: scoring outcomes, turning repeated agent tasks into Workflow Bots | Enough run history exists to measure |
+| A learning loop: scoring outcomes, tidying memory from past runs, turning repeated agent tasks into Workflow Bots | Enough run history exists to measure |
 | Vector search for memory | A recall test that full-text search fails |
 | Several humans with roles in one Crew | A product decision |
-| Notifications in chat apps and a mobile view | Owners miss approvals |
+| Notifications in chat apps and a mobile view, sent through an outbox that paces and retries them | Owners miss approvals |

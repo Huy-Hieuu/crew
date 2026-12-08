@@ -24,7 +24,7 @@ A vendor benchmark found that a plain file-system agent scored higher than a gra
 
 Memory entries are rows in SQLite ([decision 0014](0014-storage.md)), shown to bots as markdown and found by its built-in full-text search ([FTS5](https://www.sqlite.org/fts5.html)).
 
-Three rules matter more than the storage:
+Four rules matter more than the storage:
 
 1. Only a small, fixed part is always loaded: the owner's profile and the bot's own notes.
    Everything else is found on demand.
@@ -32,6 +32,8 @@ Three rules matter more than the storage:
    Crew-wide memory is written by the Chief or the owner.
 3. Memory never crosses a Crew boundary.
    A task from another Crew gets what is in its brief and nothing else.
+4. Memory holds only what cannot be looked up again.
+   What already lives in a task, an artifact or an outside system is kept as a pointer to it.
 
 ## Consequences
 

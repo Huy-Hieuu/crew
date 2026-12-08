@@ -173,7 +173,7 @@ See [0006](decisions/0006-workflow-representation.md).
 ### 3.7 Memory
 
 Memory entries are rows in SQLite, shown to bots as markdown and found by its built-in full-text search.
-Three rules matter more than the storage:
+Four rules matter more than the storage:
 
 1. Only a small, fixed part is always loaded: the owner's profile and the bot's own notes.
    Everything else is found on demand.
@@ -181,6 +181,8 @@ Three rules matter more than the storage:
    Crew-wide memory is written by the Chief or the owner, so one compromised bot cannot poison what every bot reads.
 3. Memory never crosses a Crew boundary.
    A task from another Crew gets what is in its brief and nothing else.
+4. Memory holds only what cannot be looked up again.
+   What already lives in a task, an artifact or an outside system is kept as a pointer to it.
 
 See [0007](decisions/0007-memory.md).
 
@@ -336,6 +338,7 @@ How the product names in the [README](../README.md) map to these components:
    Every state change is one transaction that appends an Event, updates the row and enqueues any follow-up job.
 2. A row can be rebuilt from its events.
 3. Every handler is idempotent, and every command from outside carries an idempotency key.
+   An event from outside is stored and acknowledged before it is handled, and the source's own event id is its idempotency key.
 4. Plain code reports facts, and models report judgement.
 5. A bot reaches the world only through the Tool Gateway and the LLM Gateway.
 6. A secret never enters a model's context, a bot's workspace or an event.
@@ -424,7 +427,7 @@ erDiagram
 | Run | One attempt to execute a Task on a backend | task, attempt number, incarnation token, backend, session reference, sandbox reference, workspace reference, state (`starting`, `running`, `suspended`, `ended`), last heartbeat, usage totals, error class |
 | Event | One appended fact | section 6.2 |
 | Approval | A decision that only the owner can make | task, run, requested by, action (typed), risk class, state (`pending`, `approved`, `denied`, `expired`), decided by, the owner's own words, scope (`once`, `this task`, `standing rule`) |
-| Memory | One note | scope (`crew` or `bot`), bot, kind (`profile`, `fact`, `learning`), title, body, source event, state (`active`, `superseded`) |
+| Memory | One note | scope (`crew` or `bot`), bot, kind (`profile`, `fact`, `learning`), title, body, source event, trust label (`own`, `from outside`), state (`active`, `superseded`) |
 | Credential | One secret, stored encrypted, never returned by any interface | name, kind, encrypted value, rotation data |
 | Permission | One grant | subject (a bot, a permission profile or a peer), resource (a tool pattern, a credential, a memory scope or a peer), effect (`allow`, `ask`, `deny`), conditions (budget, rate), granted by, the approval it came from |
 | Peer Crew | A paired Crew | name, Agent Card URL, pinned public key, status (`pending`, `active`, `suspended`, `revoked`), inbound grant, outbound grant |
@@ -601,6 +604,7 @@ A workspace is started through the same interface, with a spec that mounts the b
 | `cancel_task` | Stop a task and its subtasks | Cascades down the tree |
 | `ask_owner` | Put one decision in front of the owner | Creates an Approval of the kind `decision` |
 | `tell_owner` | Report an outcome with evidence | Links to tasks and artifacts are added by code, not typed by the model |
+| `set_follow_up` | Ask to be woken at a later time, with a note to itself | The timer is a job in the job table, with a cap on open follow-ups. The Chief never waits inside a turn. |
 | `write_memory`, `search_memory` | Keep and find Crew memory | Scope rules of section 3.7 |
 | `delegate_to_peer` | Ask a paired Crew for one of its offered services | Outbound grant, budget, and the owner's approval where the grant requires it |
 
@@ -617,7 +621,8 @@ The Chief is woken by an event only when a judgement is needed:
 - the Supervisor gave up on automatic recovery;
 - the reconciler found a task with no live owner;
 - a peer request needs a decision;
-- an approval the Chief asked for was decided.
+- an approval the Chief asked for was decided;
+- a follow-up the Chief set for itself is due.
 
 Progress never wakes the Chief.
 
@@ -626,9 +631,13 @@ One turn works like this:
 1. The Supervisor takes the Crew's turn lock, so only one Chief turn runs per Crew.
 2. It collects all waking events after the inbox cursor, after a short grace period so that events arriving together are handled together.
    A message from the owner skips the grace period.
-3. It builds the context from the database: the role contract, the Crew profile, a snapshot of open tasks, bots and approvals, and the new events.
+3. It builds the context from the database: the role contract, the Crew profile, a snapshot of open tasks, bots and approvals, the Chief's last messages to the owner, and the new events.
 4. The backend session runs in a sandbox like a bot's, and each model reply and each tool result is saved as it happens.
 5. When the turn ends, the cursor moves to the last handled event in the same transaction as the `chief.turn_ended` event.
+
+An event that arrives during a turn is handled by the next turn, which starts as soon as the current one ends.
+A turn may end without a message to the owner.
+The Chief reports outcomes and asks questions, and stays quiet about progress.
 
 If the turn dies at any point, the cursor has not moved.
 The turn continues from its saved session, and a repeated tool call returns the first result because of its idempotency key.
@@ -984,6 +993,9 @@ Injection cannot be filtered out reliably, so the design limits what an injected
 9. A pinned key per peer.
    A changed Agent Card or key does not change who is trusted; a key change needs a new pairing step.
    Agent Card text is shown to the owner but is never placed in a prompt as an instruction.
+10. Memory from tainted runs.
+    A note written by a run that has read outside content is stored with the trust label `from outside`.
+    Later runs read it as labelled data, never as their own notes, so hostile content cannot plant an instruction that outlives its run.
 
 The attacks this section is designed against are the ones published analyses of A2A name: spoofed or poisoned Agent Cards, task replay, and a remote agent that injects instructions in the middle of a session ([Unit 42](https://unit42.paloaltonetworks.com/agent-session-smuggling-in-agent2agent-systems/), [arXiv 2504.16902](https://arxiv.org/html/2504.16902v2)).
 
@@ -1051,7 +1063,7 @@ How it is built:
 - Every view is a query over the same tables, plus the event stream for live updates.
   There is no second store for the interface to drift away from.
 - One trace id per root goal is on every event, and travels to peers, so one goal can be followed across bots and Crews.
-- Measures come from events: tasks by terminal outcome, recoveries per task, time spent in each state, approval waiting time, Chief turns per goal, tokens and cost per goal, and the latency measures of section 4.4.
+- Measures come from events: tasks by terminal outcome, recoveries per task, time spent in each state, approval waiting time, Chief turns per goal, messages to the owner per goal, tokens and cost per goal, and the latency measures of section 4.4.
 - The reconciler reports every repair as an event, so silent self-healing is still visible.
 - The Chief tells the owner outcomes; the Console shows the mechanics for whoever wants them.
 
@@ -1114,6 +1126,8 @@ Crew is a new codebase, but most of its ideas were proven elsewhere first.
   Crew copies patterns from it, not code.
 - [OpenMausBot](https://github.com/milind-soni/OpenMausBot) (Apache-2.0): persistent bots with identity and memory, one record for delegated work, approvals that fail closed, and a credential broker outside the sandbox.
   Crew ports proven pieces from it with attribution ([decision 0001](decisions/0001-starting-point.md)).
+- [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents) (Anthropic): the event inbox, timers, memory, permissions and outbox as the parts of an agent that sleeps and wakes on events.
+  Crew's Chief inbox, job table, memory rules and approvals have the same shape, and four details were taken from it (section 13.2).
 - [A2A](https://github.com/a2aproject/A2A): the protocol between Crews.
 - [MCP](https://github.com/modelcontextprotocol/modelcontextprotocol): the protocol between bots and tools.
 - [Claude Code](https://code.claude.com/docs/en/headless) and the [Codex CLI](https://learn.chatgpt.com/docs/non-interactive-mode), both in headless mode: the first execution backends.
@@ -1149,6 +1163,11 @@ Crew is a new codebase, but most of its ideas were proven elsewhere first.
 | A credential broker: the sandbox gets a token and a base URL, and the broker adds the real key. | OpenMausBot | The Tool Gateway, and the LLM Gateway for the API key of a decision model. |
 | Memory as plain markdown with word search and a small always-loaded part. | OpenMausBot | The memory design in section 3.7. |
 | Schedule checks are plain code that runs before any AI turn. | OpenMausBot | Triggers and Workflow Bots run without a model unless a step asks for one. |
+| An event from outside is stored and acknowledged first, and checked during the run. | Building always-on agents | Rule 3 of section 4.3. |
+| An agent sets follow-up timers for itself, and a timer only adds an event; it never starts a run by itself. | Building always-on agents | The Chief's `set_follow_up` tool, on the job table. |
+| Memory holds only what the agent cannot look up again. | Building always-on agents | Rule 4 of section 3.7. |
+| A memory store is read-only when the agent handles outside content. | Building always-on agents | The trust label on memory from tainted runs (section 9.5). |
+| Start quiet, and earn more of the user's attention over time. | Building always-on agents | A Chief turn may end without a message, and messages per goal are measured. |
 
 ### 13.3 What Crew does differently
 
