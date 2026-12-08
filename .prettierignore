@@ -1,0 +1,4 @@
+*.md
+package-lock.json
+apps/console/
+node_modules/
