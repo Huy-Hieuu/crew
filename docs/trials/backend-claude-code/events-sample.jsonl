@@ -1,0 +1,6 @@
+{"type":"system"}
+{"type":"system","subtype":"init","tools":["mcp__trial__lookup","mcp__trial__permission","mcp__trial__send"]}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__trial__send","input":{}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","content":"[omitted]"}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"trial complete"}]}}
+{"type":"result","subtype":"success","usage":{"inputTokens":20,"outputTokens":10,"cacheReadTokens":0,"cacheWriteTokens":0}}
