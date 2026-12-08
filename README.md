@@ -168,7 +168,7 @@ Only the Console prototype has code so far.
 
 | Part | Choice | State |
 | --- | --- | --- |
-| Language | TypeScript for the server, the Agent Runner and the Console | [Proposed](docs/decisions/0012-language.md) |
+| Language | TypeScript for the server, the Agent Runner and the Console | [Accepted](docs/decisions/0012-language.md) |
 | Storage | SQLite, one database file per Crew, with plain files for large content | [Accepted](docs/decisions/0014-storage.md) |
 | Durable execution | An append-only event log, explicit state machines and a small job table | [Accepted](docs/decisions/0003-durable-execution.md) |
 | Agent runtime | Claude Code and the Codex CLI in headless mode, behind one backend interface | [Accepted](docs/decisions/0004-agent-runtime.md) |
@@ -197,7 +197,7 @@ A phase is finished when its exit gate is met, and every acceptance criterion is
 | 8. The complete MVP | One interface shows everything, and the whole scenario runs as one proven test. | Planned |
 
 Phases 5, 6 and 7 do not depend on each other.
-Three decisions are still proposed defaults that the project owner has to confirm before Phase 0: the [hosting shape](docs/decisions/0002-hosting-shape.md), the [language](docs/decisions/0012-language.md) and the [first goal domain](docs/decisions/0013-first-goal-domain.md).
+All fourteen decision records are accepted, including the [hosting shape](docs/decisions/0002-hosting-shape.md), the [language](docs/decisions/0012-language.md) and the [first goal domain](docs/decisions/0013-first-goal-domain.md).
 
 ## Product principles
 

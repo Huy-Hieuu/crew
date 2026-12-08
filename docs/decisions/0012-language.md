@@ -1,6 +1,6 @@
 # 0012 - Language: TypeScript
 
-Status: Proposed - default, awaiting owner confirmation
+Status: Accepted
 
 ## Context
 
