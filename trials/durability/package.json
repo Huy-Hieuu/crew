@@ -1,0 +1,16 @@
+{
+  "name": "@crew-trial/durability",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "trial": "node src/trial.ts",
+    "trial:faults": "node src/faults.ts",
+    "trial:load": "node src/load.ts"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13"
+  }
+}
