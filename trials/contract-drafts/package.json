@@ -1,0 +1,12 @@
+{
+  "name": "@crew-trial/contract-drafts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "trial": "node src/trial.ts"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "task_demo",
+  "crew_id": "crew_demo",
+  "root_id": "task_demo",
+  "parent_id": null,
+  "origin": {
+    "kind": "owner",
+    "ref": "owner_demo"
+  },
+  "assignee_bot_id": "bot_demo",
+  "title": "Write a comparison",
+  "intent": "Compare the fixture pages.",
+  "spec": "Use only the supplied fixture pages and store comparison.md.",
+  "inputs": [],
+  "done_when": [
+    {
+      "check": "artifact_exists",
+      "name": "comparison.md"
+    }
+  ],
+  "authority": {
+    "tools": ["web_fetch", "artifact_write"],
+    "token_cap": 10000,
+    "may_delegate": false
+  },
+  "depends_on": [],
+  "idempotency_key": "fixture:create:1",
+  "state": "waiting",
+  "waiting_on": null,
+  "outcome": null,
+  "result": null
+}
