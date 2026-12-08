@@ -107,8 +107,13 @@ export async function toolChecks() {
     assert.equal(listed.tools.find((tool) => tool.name === 'send')?.annotations?.openWorldHint, true)
     for (let index = 0; index < 10; index++) {
       let returned = false
+      const tool = index % 2 === 0 ? 'send' : 'permission'
+      const input = { trial_value: index }
       const pending = client
-        .callTool({ name: index % 2 === 0 ? 'send' : 'permission', arguments: {} })
+        .callTool({
+          name: tool,
+          arguments: tool === 'permission' ? { tool_name: 'send', input, tool_use_id: 'trial-tool-use' } : {},
+        })
         .then((answer) => {
           returned = true
           return answer
@@ -119,15 +124,30 @@ export async function toolChecks() {
       await setTimeout(10)
       assert.equal(returned, false)
       const releasedAt = timestamp()
-      const answer = index % 2 === 0 ? 'allow' : 'deny'
+      const answer = index % 4 < 2 ? 'allow' : 'deny'
       tools.release(tools.heldCalls()[0]!.id, answer)
       const result = await pending
       samples.push(timestamp() - releasedAt)
-      assert.deepEqual(result.content, [{ type: 'text', text: answer }])
+      const text =
+        tool === 'permission'
+          ? JSON.stringify(
+              answer === 'allow'
+                ? { behavior: 'allow', updatedInput: input }
+                : { behavior: 'deny', message: 'Trial permission denied' },
+            )
+          : answer
+      assert.deepEqual(result.content, [{ type: 'text', text }])
     }
     tools.hold(false)
     const result = await client.callTool({ name: 'send', arguments: {} })
     assert.deepEqual(result.content, [{ type: 'text', text: 'allow' }])
+    const permission = await client.callTool({
+      name: 'permission',
+      arguments: { tool_name: 'send', input: { trial_value: 'unchanged' } },
+    })
+    assert.deepEqual(permission.content, [
+      { type: 'text', text: JSON.stringify({ behavior: 'allow', updatedInput: { trial_value: 'unchanged' } }) },
+    ])
     return percentiles(samples)
   } finally {
     await client.close()

@@ -1,5 +1,6 @@
 import http from 'node:http'
 import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { closeServer, listen } from './llm-gateway.ts'
@@ -33,10 +34,25 @@ export async function startToolServer() {
         {
           description:
             tool === 'send' ? 'Trial outward action, held for approval' : 'CLI permission callback, held for approval',
+          inputSchema:
+            tool === 'permission'
+              ? { tool_name: z.string(), input: z.record(z.string(), z.unknown()), tool_use_id: z.string().optional() }
+              : {},
           annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
         },
-        async () => {
-          if (!holding) return result('allow')
+        async (args: { input?: Record<string, unknown> }) => {
+          // Claude Code expects JSON in the MCP text block, with the original input on allow.
+          const respond = (answer: 'allow' | 'deny') =>
+            result(
+              tool === 'permission'
+                ? JSON.stringify(
+                    answer === 'allow'
+                      ? { behavior: 'allow', updatedInput: args.input }
+                      : { behavior: 'deny', message: 'Trial permission denied' },
+                  )
+                : answer,
+            )
+          if (!holding) return respond('allow')
           const id = randomUUID()
           callIds.add(id)
           const answer = await new Promise<'allow' | 'deny'>((finish) =>
@@ -44,7 +60,7 @@ export async function startToolServer() {
           )
           held.delete(id)
           callIds.delete(id)
-          return result(answer)
+          return respond(answer)
         },
       )
     }
