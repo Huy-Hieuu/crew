@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/console-overview.jpg" alt="The Crew Console shows a Crew as a 3D office: the Chief of Staff, two Agent Bots, a Workflow Bot, the Crew Gateway and a paired Crew, with the goal, the task list, the approvals and the bots in panels around it" width="100%">
+  <img src="docs/assets/console-overview.jpg" alt="The Crew Console shows a Crew as a 3D office: the Chief of Staff, four Agent Bots, a Workflow Bot, the Crew Gateway and a paired Crew, with the goal, the task list, the approvals and the bots in panels around it" width="100%">
 </p>
 
 <p align="center"><sub>The Crew Console prototype, playing a scripted scenario on a simulated Crew.</sub></p>
@@ -25,7 +25,7 @@ Your Crew can also hand work to another person's Crew, and accept work from it, 
 
 > **Status: design stage.**
 > The [design](docs/design.md), the [plan](docs/plan.md) and the [decision records](docs/decisions/README.md) are written.
-> The Console exists as a prototype on simulated data, and its code is in review in [pull request 2](https://github.com/Huy-Hieuu/crew/pull/2).
+> The Console exists as a prototype on simulated data, and you can [run it today](#try-the-console) from [`apps/console`](apps/console/).
 > The runtime is not built yet.
 > Everything below describes the design, and the [roadmap](#status-and-roadmap) says which phase delivers each part.
 
@@ -161,6 +161,21 @@ Keeping that second part small is the runtime's first priority.
 The design defines [six latency measures](docs/design.md#44-latency), from hand-off time to peer delay.
 Their targets are fixed from the first measurements, and after that a missed target fails a test.
 
+## Try the Console
+
+The Console prototype runs on a simulated Crew, so it needs no server and no account.
+You need Node.js 22.12 or newer.
+
+```sh
+cd apps/console
+npm install
+npm run dev
+```
+
+Open the address that Vite prints.
+The Console starts a sample goal on its own, and any goal you type plays the same scripted plan.
+The [Console README](apps/console/README.md) explains what you see and how it is built.
+
 ## Tech stack
 
 The choices below come from the [decision records](docs/decisions/README.md).
@@ -177,7 +192,7 @@ Only the Console prototype has code so far.
 | Tools | [MCP](https://github.com/modelcontextprotocol/modelcontextprotocol) servers behind the Tool Gateway | [Design](docs/design.md) |
 | Crew to Crew | A2A 1.0, explicit pairing, pinned keys and short-lived signed tokens | [Accepted](docs/decisions/0008-crew-to-crew-protocol.md) |
 | Memory | Rows in SQLite, shown to bots as Markdown, found by full-text search | [Accepted](docs/decisions/0007-memory.md) |
-| Console | React, three.js through react-three-fiber, Zustand, Vite and Vitest | Prototype, in [pull request 2](https://github.com/Huy-Hieuu/crew/pull/2) |
+| Console | React, three.js through react-three-fiber, Zustand, Vite and Vitest | Prototype, in [`apps/console`](apps/console/) |
 
 ## Status and roadmap
 
