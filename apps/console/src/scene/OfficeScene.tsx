@@ -4,6 +4,7 @@ import { Bloom, EffectComposer, N8AO, Vignette } from '@react-three/postprocessi
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { childTasks, rootTask, taskActivity } from '../crew/reducer'
 import type { CrewState } from '../crew/types'
+import { hudInsets } from '../hud/metrics'
 import { botStatus, gatewayStatus, peerStatus } from '../status'
 import { useConsole } from '../store'
 import { palette } from '../theme'
@@ -11,7 +12,7 @@ import { GatewayBody, MachineBody, PlanTable, Station, WalkerBody, settlePlates 
 import { CameraRig } from './CameraRig'
 import { PEER_CHIEF_ID, PEER_GUEST_ID, rolesFor, stepCrowd, syncCrowd } from './crowd'
 import { Flow, type Lane } from './Flow'
-import { GATEWAY, PEER_CHIEF, PEER_GUEST, PLAN_TABLE, gatewayLane, laneTo, officeFloor, peerPath, stationsFor } from './layout'
+import { GATEWAY, PEER_CHIEF, PEER_GUEST, PLAN_TABLE, gatewayLane, laneTo, peerPath, stationsFor } from './layout'
 import { ReducedMotion, useReducedMotion } from './motion'
 import { Office } from './Office'
 import { declineBelow, measureRefreshRate } from './quality'
@@ -24,7 +25,6 @@ function CrewFloor({ crew }: { crew: CrewState }) {
   const detail = useConsole((state) => state.focus.kind !== 'overview')
   const reduced = useContext(ReducedMotion)
   const stations = useMemo(() => stationsFor(crew.bots), [crew.bots])
-  const floor = useMemo(() => officeFloor(crew.bots, stations), [crew.bots, stations])
   const lanes = useMemo(() => new Map([...stations].map(([botId, station]) => [botId, laneTo(station)])), [stations])
 
   const peer = crew.peers[0]
@@ -34,12 +34,12 @@ function CrewFloor({ crew }: { crew: CrewState }) {
   const chips = root ? childTasks(crew, root.id).map((task) => taskActivity(crew, task)) : []
   const isSelected = (botId: string) => selection?.kind === 'bot' && selection.id === botId
 
-  useEffect(() => syncCrowd(rolesFor(crew, stations, floor, selection?.kind === 'bot' ? selection.id : null)))
-  useFrame((_, delta) => {
+  useEffect(() => syncCrowd(rolesFor(crew, stations, selection?.kind === 'bot' ? selection.id : null)))
+  useFrame(({ size }, delta) => {
     // A frame after a hidden tab can be seconds long. Nobody takes a step that big.
     stepCrowd(Math.min(delta, 0.1), reduced)
     // This runs after the stations of this frame, so every plate has said where it wants to be.
-    settlePlates()
+    settlePlates(reduced, hudInsets(size.width, size.height).top)
   })
 
   const flow: Lane[] = crew.bots
@@ -163,11 +163,11 @@ export function OfficeScene() {
       flat
       shadows="percentage"
       dpr={1 + (sharpest - 1) * quality}
-      camera={{ fov: 30, near: 1, far: 420, position: [-34, 42, 58] }}
+      camera={{ fov: 30, near: 1, far: 620, position: [-48, 59, 81] }}
       onPointerMissed={() => select(null)}
     >
       <color attach="background" args={[palette.backdrop]} />
-      <fog attach="fog" args={[palette.backdrop, 90, 300]} />
+      <fog attach="fog" args={[palette.backdrop, 150, 460]} />
       {/* Quality only steps down, so it cannot flip back and forth. */}
       <PerformanceMonitor
         bounds={() => [declineBelow(refreshRate), Infinity]}
@@ -175,16 +175,16 @@ export function OfficeScene() {
       />
       <hemisphereLight args={['#fffaf0', '#8d8a86', 1.9]} />
       <directionalLight
-        position={[-17, 24, 11]}
+        position={[-25.5, 36, 16.5]}
         intensity={1.9}
         castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-18}
-        shadow-camera-right={22}
-        shadow-camera-top={24}
-        shadow-camera-bottom={-14}
+        shadow-mapSize={[3072, 3072]}
+        shadow-camera-left={-26}
+        shadow-camera-right={32}
+        shadow-camera-top={32}
+        shadow-camera-bottom={-22}
         shadow-camera-near={4}
-        shadow-camera-far={90}
+        shadow-camera-far={130}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
       />

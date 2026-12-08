@@ -89,11 +89,12 @@ export function Hud() {
   const crew = useConsole((state) => state.crew)
   const panel = useConsole((state) => state.panel)
   const showPanel = useConsole((state) => state.showPanel)
+  const closeUp = useConsole((state) => state.focus.kind !== 'overview')
   if (!crew) return null
   const waiting = pendingApprovals(crew).length
 
   return (
-    <div className="hud" data-panel={panel}>
+    <div className="hud" data-panel={panel} data-closeup={closeUp}>
       <TopBar crew={crew} />
       <nav className="hud__tabs" aria-label="Panels">
         {TABS.map((tab) => (

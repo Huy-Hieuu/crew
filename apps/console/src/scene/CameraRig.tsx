@@ -67,20 +67,17 @@ export function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
   // Depend on the focused station only, so a new bot elsewhere does not pull the camera back.
   const station = focus.kind === 'bot' ? stations.get(focus.id) : undefined
   const shot = useMemo(() => shotFor(focus, station), [focus, station])
+  const closeUp = focus.kind !== 'overview'
 
   useEffect(() => {
-    const insets = hudInsets(size.width, size.height)
-    const freeW = (size.width - insets.left - insets.right) / size.width
-    const freeH = (size.height - insets.top - insets.bottom) / size.height
+    const hud = hudInsets(size.width, size.height)
+    const insets = hudInsets(size.width, size.height, closeUp)
+    // A close-up stays out of the band where the scene fades out. The same band is left free on the opposite side,
+    // so the middle of the picture is the same in every shot and nothing jumps when the focus changes.
+    const freeW = (size.width - hud.left - hud.right - 2 * (insets.left - hud.left)) / size.width
+    const freeH = (size.height - hud.top - hud.bottom - 2 * (insets.bottom - hud.bottom)) / size.height
     // Shift the principal point to the middle of the free area instead of the middle of the window.
-    camera.setViewOffset(
-      size.width,
-      size.height,
-      (insets.right - insets.left) / 2,
-      (insets.bottom - insets.top) / 2,
-      size.width,
-      size.height,
-    )
+    camera.setViewOffset(size.width, size.height, (hud.right - hud.left) / 2, (hud.bottom - hud.top) / 2, size.width, size.height)
     const rig = controls.current
     if (!rig) return
     const { position, target } = poseFor(shot, camera, size.width / size.height, freeW, freeH)
@@ -91,7 +88,7 @@ export function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
     }
     arrived.current = true
     void rig.setLookAt(position.x, position.y, position.z, target.x, target.y, target.z, !reducedMotion)
-  }, [shot, size, camera, reducedMotion])
+  }, [shot, closeUp, size, camera, reducedMotion])
 
   return (
     <CameraControls
@@ -99,7 +96,7 @@ export function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
       makeDefault
       smoothTime={0.55}
       minDistance={9}
-      maxDistance={110}
+      maxDistance={170}
       minPolarAngle={0.35}
       maxPolarAngle={1.3}
     />

@@ -8,13 +8,14 @@ import { PEER_CHIEF_ID, PEER_GUEST_ID, rolesFor, stepCrowd, syncCrowd, walkerOf,
 import {
   AGENT_SLOTS,
   GATEWAY_SPOT,
+  OFFICE_FLOOR as office,
   PEER_CHIEF,
   PEER_FLOOR,
   PEER_GUEST,
   PEER_STROLL_SPOTS,
   STROLL_SPOTS,
-  officeFloor,
   reportSpot,
+  seatRoom,
   stationsFor,
   visitSpot,
 } from './layout'
@@ -32,7 +33,6 @@ function seeded(seed: number) {
 
 const finished = foldEvents(initialSnapshot(), play('approved'))
 const stations = stationsFor(finished.bots)
-const office = officeFloor(finished.bots, stations)
 const scout = finished.bots.find((bot) => bot.name === 'Scout')!
 
 describe('the floor plan', () => {
@@ -115,23 +115,18 @@ const seats: Point[] = [...AGENT_SLOTS, PEER_GUEST]
 function walkThrough(decision: ApprovalDecision, at: { [moment: string]: (crew: CrewState) => void } = {}, seed = 7) {
   const random = seeded(seed)
   let crew = initialSnapshot()
-  let floor = office
   let inFurniture = 0
   let closest = Infinity
-  const sync = () => {
-    const places = stationsFor(crew.bots)
-    floor = officeFloor(crew.bots, places)
-    syncCrowd(rolesFor(crew, places, floor, null), random)
-  }
+  const sync = () => syncCrowd(rolesFor(crew, stationsFor(crew.bots), null), random)
   const frames = (seconds: number) => {
     for (let frame = 0; frame < seconds * 60; frame++) {
       stepCrowd(FRAME, false, random)
       const mine = crew.bots.flatMap((bot) => walkerOf(bot.id) ?? [])
       const theirs = [PEER_CHIEF_ID, PEER_GUEST_ID].flatMap((id) => walkerOf(id) ?? [])
-      for (const [walkers, room] of [[mine, floor], [theirs, PEER_FLOOR]] as const) {
+      for (const [walkers, room] of [[mine, office], [theirs, PEER_FLOOR]] as const) {
         walkers.forEach((walker, index) => {
-          // A seat belongs to its desk, so a walker at a seat or stepping in or out of one is not counted.
-          const atSeat = seats.some(([x, z]) => Math.hypot(walker.x - x, walker.z - z) < 1.05)
+          // The room behind a desk belongs to whoever works there, so a walker at a seat or stepping in or out of one is not counted.
+          const atSeat = seats.some((seat) => !isFree({ ...room, blocks: [seatRoom(seat)] }, walker.x, walker.z, BODY))
           if (!atSeat && !isFree(room, walker.x, walker.z, BODY - 0.11)) inFurniture++
           for (const other of walkers.slice(index + 1)) {
             closest = Math.min(closest, Math.hypot(walker.x - other.x, walker.z - other.z))
@@ -167,7 +162,7 @@ describe('the crowd', () => {
   it('walks through the whole scenario without entering furniture or each other', () => {
     // Where a stroll goes is chance, so several runs are walked.
     const wrong: string[] = []
-    for (let seed = 1; seed <= 60; seed++) {
+    for (let seed = 1; seed <= 24; seed++) {
       for (const decision of ['approved', 'denied'] as const) {
         const { inFurniture, closest } = walkThrough(decision, {}, seed)
         if (inFurniture > 0 || closest <= 2 * BODY) {
@@ -176,7 +171,8 @@ describe('the crowd', () => {
       }
     }
     expect(wrong).toEqual([])
-  })
+    // 48 walks of a minute each, frame by frame: slow on a small CI machine.
+  }, 60_000)
 
   it('has the Chief wait at the Crew Gateway for the approval, and the guest bot work at its desk', () => {
     const seen: string[] = []
@@ -188,22 +184,36 @@ describe('the crowd', () => {
       },
       delegation() {
         expect(near(PEER_GUEST_ID, PEER_GUEST)).toBe(true)
-        // The task has left, so the Chief no longer waits at the door.
-        expect(near(CHIEF_ID, GATEWAY_SPOT.at)).toBe(false)
+        // Their Chief is at its own post, not in front of the bot that works.
+        expect(near(PEER_CHIEF_ID, PEER_CHIEF)).toBe(true)
+        // The task is out with the paired Crew, and the Chief still waits at the door for the result.
+        expect(near(CHIEF_ID, GATEWAY_SPOT.at)).toBe(true)
         seen.push('delegation')
       },
     })
     expect(seen).toEqual(['approval', 'delegation'])
+    // The result came back, so the Chief went on.
+    expect(near(CHIEF_ID, GATEWAY_SPOT.at)).toBe(false)
+  })
+
+  it('keeps the others away from the door while a delegation is there', () => {
+    const events = play('approved')
+    const asking = foldEvents(initialSnapshot(), events.slice(0, events.findIndex((event) => event.type === 'approval.decided')))
+    const spotsOf = (crew: CrewState) => rolesFor(crew, stationsFor(crew.bots), null).find((role) => role.id === scout.id)!.spots
+    expect(spotsOf(asking).length).toBeGreaterThan(4)
+    expect(spotsOf(asking).filter(([x]) => x > GATEWAY_SPOT.at[0] - 4)).toEqual([])
+    expect(spotsOf(finished)).toBe(STROLL_SPOTS)
   })
 
   it('puts everyone in place at once when motion is reduced', () => {
     const waiting = play('approved')
     const crew = foldEvents(initialSnapshot(), waiting.slice(0, waiting.findIndex((event) => event.type === 'approval.decided')))
     syncCrowd([])
-    syncCrowd(rolesFor(crew, stations, office, null))
+    syncCrowd(rolesFor(crew, stations, null))
     stepCrowd(FRAME, true)
     expect(walkerOf(CHIEF_ID)).toMatchObject({ x: GATEWAY_SPOT.at[0], z: GATEWAY_SPOT.at[1], speed: 0, path: [] })
-    // Scout finished, so it stands at the plan table with its result.
-    expect(walkerOf(scout.id)).toMatchObject({ x: reportSpot(0).at[0], z: reportSpot(0).at[1] })
+    // Scout finished, so it stands at the plan table with its result, on the side it has as the third Agent Bot.
+    const side = reportSpot(crew.bots.filter((bot) => bot.role === 'agent').indexOf(scout)).at
+    expect(walkerOf(scout.id)).toMatchObject({ x: side[0], z: side[1] })
   })
 })

@@ -131,6 +131,17 @@ code,
   display: none;
 }
 
+/* From far away the bots are small, so their plates are too. */
+.plate[data-detail='false'] {
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px 0 8px;
+}
+
+.plate[data-detail='false'] .plate__name {
+  font-size: 12px;
+}
+
 .plate[data-selected='true'] {
   box-shadow:
     0 0 0 2px var(--accent),
@@ -174,6 +185,52 @@ code,
   gap: var(--gap);
   padding: var(--gap);
   pointer-events: none;
+
+  /* Where the scene is clear of the HUD, from each side. Keep in step with hudInsets in hud/metrics.ts. */
+  --scrim-side: 372px;
+  --scrim-bottom: 112px;
+}
+
+/* A close-up shows the floor right up to the panels. The scrim reaches further in, so it is whole where a panel starts. */
+.hud[data-closeup='true'] {
+  --scrim-side: 424px;
+  --scrim-bottom: 164px;
+}
+
+/* The scene fades into the backdrop under the HUD, so a bot there is never cut off by a panel or by the edge of the window. */
+.hud::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* Whole, not nearly whole: a dark base on a light floor shows through even four percent. */
+  --scrim: rgb(28 31 37);
+  --scrim-half: rgb(28 31 37 / 0.5);
+  --scrim-hint: rgb(28 31 37 / 0.14);
+  /* Each side eases out over its last stretch, so the edge reads as a vignette and not as a bar. */
+  background:
+    linear-gradient(
+      to right,
+      var(--scrim) calc(var(--scrim-side) - 64px),
+      var(--scrim-half) calc(var(--scrim-side) - 30px),
+      var(--scrim-hint) calc(var(--scrim-side) - 10px),
+      transparent var(--scrim-side)
+    ),
+    linear-gradient(
+      to left,
+      var(--scrim) calc(var(--scrim-side) - 64px),
+      var(--scrim-half) calc(var(--scrim-side) - 30px),
+      var(--scrim-hint) calc(var(--scrim-side) - 10px),
+      transparent var(--scrim-side)
+    ),
+    linear-gradient(
+      to top,
+      var(--scrim) calc(var(--scrim-bottom) - 64px),
+      var(--scrim-half) calc(var(--scrim-bottom) - 30px),
+      var(--scrim-hint) calc(var(--scrim-bottom) - 10px),
+      transparent var(--scrim-bottom)
+    ),
+    linear-gradient(to bottom, var(--scrim), transparent 64px);
 }
 
 .hud__tabs {
@@ -869,6 +926,13 @@ code,
     padding: 10px;
   }
 
+  /* The drawer covers the whole width, so there is no side to fade, in a close-up or not. */
+  .hud,
+  .hud[data-closeup='true'] {
+    --scrim-side: 0px;
+    --scrim-bottom: max(428px, 50vh);
+  }
+
   .topbar {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 8px;
@@ -958,10 +1022,24 @@ code,
   }
 }
 
+/* Registered as lengths, so the scrim can glide between the overview and a close-up along with the camera. */
+@property --scrim-side {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 372px;
+}
+
+@property --scrim-bottom {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 112px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  /* A plate that makes room for another one slides instead of jumping. */
-  .plate {
-    transition: translate 0.18s ease-out;
+  .hud {
+    transition:
+      --scrim-side 0.7s ease,
+      --scrim-bottom 0.7s ease;
   }
 
   .transport__status[data-live='true']::before {

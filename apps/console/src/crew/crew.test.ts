@@ -20,8 +20,12 @@ describe('the MVP scenario folded through the reducer', () => {
   })
 
   it('has the Chief create both kinds of bot', () => {
-    expect(state.bots.map((bot) => bot.role).sort()).toEqual(['agent', 'agent', 'chief', 'workflow'])
-    expect(state.bots.filter((bot) => bot.role !== 'chief').every((bot) => bot.createdBy === 'bot_chief')).toBe(true)
+    const created = events.flatMap((event) => (event.type === 'bot.created' ? [event.payload.bot] : []))
+    expect(created.map((bot) => bot.role).sort()).toEqual(['agent', 'agent', 'workflow'])
+    expect(created.every((bot) => bot.createdBy === 'bot_chief')).toBe(true)
+    // The bots the Crew already had stay, and take no part in the goal.
+    expect(state.bots.map((bot) => bot.name)).toEqual(['Chief of Staff', 'Atlas', 'Mira', 'Scout', 'Ledger', 'Quill'])
+    expect(state.tasks.some((task) => ['bot_atlas', 'bot_mira'].includes(task.assigneeBotId ?? ''))).toBe(false)
   })
 
   it('recovers a lost run with a second attempt', () => {

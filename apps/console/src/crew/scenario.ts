@@ -107,7 +107,48 @@ const quill: Bot = {
   workflow: null,
 }
 
-/** The state before any goal: a Crew, its Chief, and one paired Crew. */
+// The Crew is not new: two bots are left from earlier goals. They have no part in this one.
+const atlas: Bot = {
+  id: 'bot_atlas',
+  crewId: CREW_ID,
+  role: 'agent',
+  name: 'Atlas',
+  mission: "Keep the studio's project notes in order and answer questions about past work.",
+  backend: 'claude-agent-sdk',
+  model: 'claude-haiku-5-5',
+  permissionProfile: 'librarian',
+  permissions: [
+    { resource: 'files.read', effect: 'allow' },
+    { resource: 'artifacts.write', effect: 'allow' },
+    { resource: 'web.fetch', effect: 'deny' },
+  ],
+  budget: usd(2),
+  status: 'active',
+  createdBy: CHIEF_ID,
+  workflow: null,
+}
+
+const mira: Bot = {
+  id: 'bot_mira',
+  crewId: CREW_ID,
+  role: 'agent',
+  name: 'Mira',
+  mission: 'Draft replies to client email for the owner to review. Nothing is sent without an approval.',
+  backend: 'claude-agent-sdk',
+  model: 'claude-sonnet-5-5',
+  permissionProfile: 'correspondent',
+  permissions: [
+    { resource: 'email.read', effect: 'allow' },
+    { resource: 'artifacts.write', effect: 'allow' },
+    { resource: 'email.send', effect: 'ask' },
+  ],
+  budget: usd(2),
+  status: 'active',
+  createdBy: CHIEF_ID,
+  workflow: null,
+}
+
+/** The state before any goal: a Crew, its Chief, two bots from earlier goals, and one paired Crew. */
 export function initialSnapshot(): CrewState {
   return {
     crew: {
@@ -118,7 +159,7 @@ export function initialSnapshot(): CrewState {
       concurrencyCap: 3,
       status: 'active',
     },
-    bots: [chief],
+    bots: [chief, atlas, mira],
     tasks: [],
     runs: [],
     approvals: [],

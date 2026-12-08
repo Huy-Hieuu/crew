@@ -34,6 +34,8 @@ export const BODY = 0.5
 /** How close a straight line may pass furniture. A little under BODY, so it may brush a corner that the grid walks around. */
 const CLEAR = BODY - 0.06
 const CELL = 0.5
+/** How far a walker may step across a block to a place inside it: the way in and out of a seat. */
+const STEP_IN = 2
 
 /** True when a walker can stand at this point: inside the room and clear of every block. */
 export function isFree(floor: Floor, x: number, z: number, margin = BODY): boolean {
@@ -64,24 +66,59 @@ export function findPath(floor: Floor, from: Point, to: Point): Point[] | null {
   const centre = (cell: number): Point => [west + ((cell % cols) + 0.5) * CELL, north + (Math.floor(cell / cols) + 0.5) * CELL]
   const free = Array.from({ length: cols * rows }, (_, cell) => isFree(floor, ...centre(cell)))
 
-  const nearest = ([x, z]: Point) => {
-    let best = -1
-    let bestDistance = Infinity
+  /**
+   * The cells to use for a point, nearest first. A point a walker can stand at has one.
+   * A seat is inside its desk's block, so it has several: the free cells around it, which are the ways in and out.
+   */
+  const cellsFor = (point: Point) => {
+    const near: { cell: number; distance: number }[] = []
     for (let cell = 0; cell < free.length; cell++) {
       if (!free[cell]) continue
-      const [cx, cz] = centre(cell)
-      const distance = Math.hypot(cx - x, cz - z)
-      if (distance < bestDistance) {
-        best = cell
-        bestDistance = distance
-      }
+      const [x, z] = centre(cell)
+      const distance = Math.hypot(x - point[0], z - point[1])
+      if (distance <= STEP_IN) near.push({ cell, distance })
     }
-    return best
+    near.sort((a, b) => a.distance - b.distance)
+    return (isFree(floor, point[0], point[1]) ? near.slice(0, 1) : near).map((entry) => entry.cell)
   }
 
-  const start = nearest(from)
-  const goal = nearest(to)
-  if (start < 0 || goal < 0) return null
+  const steps = (cell: number, visit: (next: number, length: number) => void) => {
+    const col = cell % cols
+    const row = Math.floor(cell / cols)
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nextCol = col + dx
+        const nextRow = row + dz
+        if ((dx === 0 && dz === 0) || nextCol < 0 || nextCol >= cols || nextRow < 0 || nextRow >= rows) continue
+        const next = nextRow * cols + nextCol
+        // A diagonal step may not cut the corner of a block.
+        if (free[next] && free[row * cols + nextCol] && free[nextRow * cols + col]) visit(next, Math.hypot(dx, dz) * CELL)
+      }
+    }
+  }
+
+  // The nearest way out of `from` that leads to a way into `to`. The nearest cell alone may be a dead end.
+  const goals = cellsFor(to)
+  let start = -1
+  let goal = -1
+  for (const candidate of cellsFor(from)) {
+    const reached = new Uint8Array(free.length)
+    const todo = [candidate]
+    reached[candidate] = 1
+    while (todo.length > 0) {
+      steps(todo.pop()!, (next) => {
+        if (reached[next]) return
+        reached[next] = 1
+        todo.push(next)
+      })
+    }
+    const way = goals.find((cell) => reached[cell])
+    if (way === undefined) continue
+    start = candidate
+    goal = way
+    break
+  }
+  if (start < 0) return null
 
   const cost = new Float32Array(free.length).fill(Infinity)
   const cameFrom = new Int32Array(free.length).fill(-1)
@@ -98,26 +135,15 @@ export function findPath(floor: Floor, from: Point, to: Point): Point[] | null {
     for (const cell of open) if (current < 0 || cost[cell]! + reach(cell) < cost[current]! + reach(current)) current = cell
     if (current === goal) break
     open.delete(current)
-    const col = current % cols
-    const row = Math.floor(current / cols)
-    for (let dz = -1; dz <= 1; dz++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const nextCol = col + dx
-        const nextRow = row + dz
-        if ((dx === 0 && dz === 0) || nextCol < 0 || nextCol >= cols || nextRow < 0 || nextRow >= rows) continue
-        const next = nextRow * cols + nextCol
-        // A diagonal step may not cut the corner of a block.
-        if (!free[next] || !free[row * cols + nextCol] || !free[nextRow * cols + col]) continue
-        const stepped = cost[current]! + Math.hypot(dx, dz) * CELL
-        if (stepped < cost[next]!) {
-          cost[next] = stepped
-          cameFrom[next] = current
-          open.add(next)
-        }
+    steps(current, (next, length) => {
+      const stepped = cost[current]! + length
+      if (stepped < cost[next]!) {
+        cost[next] = stepped
+        cameFrom[next] = current
+        open.add(next)
       }
-    }
+    })
   }
-  if (cameFrom[goal]! < 0 && goal !== start) return null
 
   const corners: Point[] = [to]
   for (let cell = goal; cell >= 0; cell = cameFrom[cell]!) corners.unshift(centre(cell))

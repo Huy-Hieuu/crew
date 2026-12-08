@@ -1,41 +1,52 @@
 import { Html, useCursor } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Color, MathUtils, Vector3, type Group, type Mesh, type MeshBasicMaterial } from 'three'
 import type { Activity } from '../crew/reducer'
 import { hudInsets } from '../hud/metrics'
 import { StateIcon } from '../hud/parts'
 import type { Status } from '../status'
+import { useConsole } from '../store'
 import { activityColor, palette } from '../theme'
 import { walkerOf } from './crowd'
 import type { Point } from './layout'
 import { ReducedMotion } from './motion'
+import { settle } from './plates'
 
 const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0]
-/** Half the width of a short name plate, in pixels: how far a plate reaches to each side of its bot. */
-const PLATE_REACH = 70
+/**
+ * Where each visible name plate wants to be, in screen pixels, how far sideways that is from its bot, and how it was last moved.
+ * Bots walk, so their plates meet.
+ */
+const plates = new Map<HTMLElement, { x: number; y: number; slide: number; shift: number; moved: string }>()
 
-const PLATE_GAP = 4
-/** Where each visible name plate wants to be, in screen pixels. Bots walk, so their plates meet. */
-const plates = new Map<HTMLElement, { x: number; y: number }>()
+/** A plate that moves further than this in one frame has hopped over another one, when their bots passed each other. */
+const HOP = 14
 
-/** Moves name plates that would overlap apart, up or down. Run once per frame. The plate of the earlier station keeps its place. */
-export function settlePlates(): void {
-  const placed: { x: number; y: number; w: number; h: number }[] = []
-  for (const [element, { x, y }] of plates) {
-    const w = element.offsetWidth
-    const h = element.offsetHeight
-    let shift = 0
-    for (let pass = 0; pass < 3; pass++) {
-      const blocker = placed.find(
-        (other) => Math.abs(x - other.x) < (w + other.w) / 2 + PLATE_GAP && Math.abs(y + shift - other.y) < (h + other.h) / 2 + PLATE_GAP,
-      )
-      if (!blocker) break
-      shift = blocker.y + (y + shift >= blocker.y ? 1 : -1) * ((h + blocker.h) / 2 + PLATE_GAP) - y
-    }
-    element.style.translate = `0 ${shift}px`
-    placed.push({ x, y: y + shift, w, h })
-  }
+/**
+ * Moves name plates apart, up or down, so that no two overlap and none goes above `top`, where the top bar is.
+ * Run once per frame. The plate of a picked bot keeps its place.
+ * A plate cannot slide past another one without covering it, so it hops, and fades in where it lands.
+ */
+export function settlePlates(reduced: boolean, top: number): void {
+  // A bot that is removed, as on a replay, takes its plate off the page. Left in here it would push the others away from an empty place.
+  for (const element of plates.keys()) if (!element.isConnected) plates.delete(element)
+  const elements = [...plates.keys()].sort((a, b) => Number(b.dataset.selected === 'true') - Number(a.dataset.selected === 'true'))
+  const spots = elements.map((element) => plates.get(element)!)
+  const shifts = settle(
+    elements.map((element, index) => ({ ...spots[index]!, w: element.offsetWidth, h: element.offsetHeight })),
+    top,
+  )
+  elements.forEach((element, index) => {
+    const spot = spots[index]!
+    const shift = Math.round(shifts[index]!)
+    const moved = `${Math.round(spot.slide)}px ${shift}px`
+    if (moved === spot.moved) return
+    if (!reduced && Math.abs(shift - spot.shift) > HOP) element.animate({ opacity: [0, 1] }, 180)
+    spot.shift = shift
+    spot.moved = moved
+    element.style.translate = moved
+  })
 }
 
 /** A colour bright enough to pass the bloom threshold. */
@@ -130,8 +141,13 @@ export function Station({ at, walkerId, name, status, selected, onSelect, plateA
   const group = useRef<Group>(null)
   const plate = useRef<HTMLButtonElement>(null)
   const anchor = useMemo(() => new Vector3(), [])
-  const spot = useRef({ x: 0, y: 0 })
+  const spot = useRef({ x: 0, y: 0, slide: 0, shift: 0, moved: '' })
+  /** Half the width of the plate, in pixels. A hidden plate has no width, so the last one seen is kept. */
+  const reach = useRef(70)
 
+  // The priority puts this after the camera controls, and before the plates are settled and this station's own plate is placed,
+  // also for a bot that was created later. A station that ran after those would be a frame behind, and its plate would overlap
+  // another one while the camera moves.
   useFrame(({ camera, size }) => {
     const walker = walkerId ? walkerOf(walkerId) : undefined
     const x = walker?.x ?? at[0]
@@ -140,29 +156,28 @@ export function Station({ at, walkerId, name, status, selected, onSelect, plateA
       group.current.position.set(x, 0, z)
       group.current.rotation.y = walker?.heading ?? 0
     }
-    // A plate that would sit under the HUD hides whole, so none is cut off by a panel or peeks out between two.
+    // The camera has moved in this frame, and its matrices are only brought up to date when it renders.
+    camera.updateMatrixWorld()
+    // Next to a panel a plate slides inwards, so it stays whole and its bot keeps its name.
+    // It hides once the bot itself is under the HUD: the scene fades out there, and a name over a faded bot points at nothing.
     const element = plate.current
     if (!element) return
+    const feet = (1 - anchor.set(x, 0, z).project(camera).y) * 0.5 * size.height
     anchor.set(x, plateAt, z).project(camera)
     const px = (anchor.x + 1) * 0.5 * size.width
     const py = (1 - anchor.y) * 0.5 * size.height
-    const insets = hudInsets(size.width, size.height)
-    const clear =
-      px - PLATE_REACH > insets.left &&
-      px + PLATE_REACH < size.width - insets.right &&
-      py - 20 > insets.top &&
-      py + 20 < size.height - insets.bottom
+    const insets = hudInsets(size.width, size.height, useConsole.getState().focus.kind !== 'overview')
+    if (element.offsetWidth) reach.current = element.offsetWidth / 2
+    const clear = px > insets.left && px < size.width - insets.right && py - 20 > insets.top && feet < size.height - insets.bottom
     if (element.hidden === clear) element.hidden = !clear
     if (clear) {
-      spot.current.x = px
+      const placed = MathUtils.clamp(px, insets.left + reach.current, size.width - insets.right - reach.current)
+      spot.current.x = placed
+      spot.current.slide = placed - px
       spot.current.y = py
       plates.set(element, spot.current)
     } else plates.delete(element)
-  })
-  useEffect(() => {
-    const element = plate.current
-    return () => void (element && plates.delete(element))
-  }, [])
+  }, -0.5)
 
   return (
     <group

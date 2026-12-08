@@ -3,7 +3,7 @@
 The Crew Console shows a Crew as a 3D office.
 You see the Chief of Staff, every bot, the tasks moving between them, the approvals that wait for you, and the Crews you are paired with.
 
-![One open office of a Crew: the Chief of Staff, two Agent Bots, a Workflow Bot, the Crew Gateway and a paired Crew](docs/overview.jpg)
+![One open office of a Crew: the Chief of Staff, four Agent Bots, a Workflow Bot, the Crew Gateway and a paired Crew](docs/overview.jpg)
 
 This first version runs on a simulated Crew.
 There is no backend yet, so any goal you type plays the same scripted plan.
@@ -25,11 +25,11 @@ Use `Pause` and `Replay` in the top bar to watch a moment again.
 
 ## What you see
 
-The whole Crew works in one open office.
-Soft floor areas mark where the Agent Bots sit, where the Workflow Bots run and where the Chief plans.
+The whole Crew works in one large open office.
+Soft floor areas mark where the Agent Bots sit, where the Workflow Bots run, where the Chief plans, the lounge and the Crew Gateway.
 
 - **Chief of Staff**, with the white head and the halo, plans the goal and hands out tasks. The plan table next to it shows one chip per task.
-- **Agent Bots**, the blue walkers, reason with a model. They type at their desks and slump when a run is lost.
+- **Agent Bots**, the blue walkers, reason with a model. They type at their desks and slump when a run is lost. Atlas and Mira are already part of the Crew when the goal starts, and the Chief creates the others.
 - **Workflow Bots**, the ochre machines, run fixed steps on a belt and light one lamp per step. They stay where they are.
 - **Crew Gateway**, the barrier at the east door, is the only way out to another Crew. It opens only after you approve.
 - **Paired Crew**, the second office behind the walkway, does delegated work over A2A and sends a result back.
@@ -38,14 +38,22 @@ Soft floor areas mark where the Agent Bots sit, where the Workflow Bots run and 
 
 Nobody is fixed to a desk.
 
-- A bot with nothing to do strolls around the office.
+- A bot with nothing to do strolls from one area of the office to another.
 - The Chief walks to a bot to hand over each task that starts.
 - A bot that finished walks to the plan table with its result.
-- The Chief waits next to the Crew Gateway while a delegation needs your approval.
+- The Chief waits next to the Crew Gateway from the moment a delegation needs your approval until its result is back.
 - A bot you pick comes back to its desk, so you can look at it.
 
 A walker plans its way around the furniture and around whoever stands still.
 If its way would cross another walker, it waits until that one has passed.
+Nobody walks between the Crew Gateway and the viewer, and while a delegation is at the door the others keep to the rest of the office, so the gate is never hidden when it asks you something.
+
+### Name plates and panels
+
+- Two name plates never overlap. A plate eases out of the way when another one comes close, and hops to the other side when their bots pass each other.
+- Next to a panel a plate slides inwards, so it stays whole.
+- The scene fades into the backdrop under the panels, so no bot is cut off by a panel or by the edge of the window.
+- A close-up keeps what it shows clear of the panels and of the goal bar.
 
 ### States
 
@@ -95,6 +103,7 @@ The stack is Vite, React, TypeScript and three.js through react-three-fiber and 
 - `src/scene/` is the 3D office, and `src/hud/` is the panels over it.
 - `src/scene/layout.ts` is the floor plan: desks, furniture, the places bots walk to and the camera shots.
 - `src/scene/walk.ts` finds a way around the furniture, and `src/scene/crowd.ts` decides who walks where.
+- `src/scene/plates.ts` keeps the name plates apart, and `src/hud/metrics.ts` says how much of the window the panels cover.
 - `src/theme.ts` holds the palette. The CSS custom properties in `src/styles.css` mirror it.
 
 ### Connect a real Crew
@@ -109,7 +118,7 @@ The scene aims for 60 frames per second and starts at the full pixel ratio of th
 It times the display first.
 If the frame rate then stays well under what the display can show, capped at 60, it first lowers the pixel ratio step by step and then turns off post-processing.
 A 30, 48 or 50 Hz display that runs at full speed keeps full quality.
-With `prefers-reduced-motion` set, the camera cuts instead of moving, nobody walks, and each bot simply stands where its task puts it.
+With `prefers-reduced-motion` set, the camera cuts instead of moving, nobody walks, each bot simply stands where its task puts it, and the name plates and the fade under the panels change without animation.
 Under 1080 px wide, the panels move into a drawer below the scene.
 
 ### Colors
@@ -125,7 +134,7 @@ npm run check
 ```
 
 This runs the type check, the linter, the unit tests and a production build.
-The tests cover the event stream and the reducer, the walking (ways around furniture, nobody walking into anybody, the whole scenario with several random seeds) and the quality bound.
+The tests cover the event stream and the reducer, the walking (ways around furniture, nobody walking into anybody, the whole scenario with several random seeds), the name plates and the quality bound.
 
 ## Credits
 

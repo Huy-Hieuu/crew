@@ -4,23 +4,28 @@ import { useMemo } from 'react'
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 import { palette } from '../theme'
 import {
+  AGENT_AREA,
   AGENT_SLOTS,
-  CHIEF,
+  CHIEF_AREA,
   COFFEE_TABLE,
   COUNTER,
   DECK_A,
   DECK_B,
   DESK,
   DESK_AHEAD,
+  GATEWAY_AREA,
   GROUND_Y,
+  LOUNGE_AREA,
   PEER_GUEST,
   PEER_PLANT,
   PEER_SHELF,
   PLANTS,
   SHELF,
   SOFA,
+  TITLE_SIZE,
   TITLE_Z,
   WALKWAY,
+  WORKFLOW_AREA,
   type Point,
 } from './layout'
 
@@ -157,6 +162,20 @@ function FloorText({
     >
       {children}
     </Text>
+  )
+}
+
+/** A rectangular floor area, with its name painted in the corner nearest the viewer. */
+function Area({ area, color, children }: { area: typeof AGENT_AREA; color: string; children?: string }) {
+  return (
+    <>
+      <Rug at={[area.x, area.z]} size={[area.w, area.d]} color={color} />
+      {children && (
+        <FloorText at={[area.x - area.w / 2 + 0.3, area.z + area.d / 2 - 0.26]} size={0.42} opacity={0.36}>
+          {children}
+        </FloorText>
+      )}
+    </>
   )
 }
 
@@ -297,19 +316,20 @@ export function Office({ crewName, peerName }: { crewName: string; peerName: str
       <Deck deck={DECK_B} />
       <Walkway />
 
-      <Rug at={[CHIEF[0], 0.05]} size={2.1} color={palette.stone} />
-      <FloorText at={[-3.5, 2.8]} size={0.24} opacity={0.34}>
+      <Rug at={[CHIEF_AREA.x, CHIEF_AREA.z]} size={CHIEF_AREA.radius} color={palette.stone} />
+      <FloorText at={[CHIEF_AREA.x + 1.2, CHIEF_AREA.z + CHIEF_AREA.radius + 0.9]} size={0.42} opacity={0.36}>
         CHIEF OF STAFF
       </FloorText>
-      <Rug at={[0.8, -3.1]} size={[12.2, 3.2]} color={palette.mist} />
-      <FloorText at={[-5.1, -1.68]} size={0.24} opacity={0.34}>
+      <Area area={AGENT_AREA} color={palette.mist}>
         AGENT BOTS
-      </FloorText>
-      <Rug at={[2.6, 3.4]} size={[6.6, 3.6]} color={palette.sand} />
-      <FloorText at={[-0.5, 5.02]} size={0.24} opacity={0.34}>
+      </Area>
+      <Area area={WORKFLOW_AREA} color={palette.sand}>
         WORKFLOW BOTS
-      </FloorText>
-      <Rug at={[-7, 3.5]} size={[2.8, 3.4]} color={palette.sage} />
+      </Area>
+      <Area area={GATEWAY_AREA} color={palette.mauve}>
+        CREW GATEWAY
+      </Area>
+      <Area area={LOUNGE_AREA} color={palette.sage} />
 
       {AGENT_SLOTS.map((seat) => (
         <Desk key={seat.join()} seat={seat} />
@@ -330,10 +350,10 @@ export function Office({ crewName, peerName }: { crewName: string; peerName: str
       <Shelf block={PEER_SHELF} />
       <Plant at={PEER_PLANT} />
 
-      <FloorText at={[westA, TITLE_Z]} y={GROUND_Y + 0.01} size={1} color={palette.wall}>
+      <FloorText at={[westA, TITLE_Z]} y={GROUND_Y + 0.01} size={TITLE_SIZE} color={palette.wall}>
         {crewName.toUpperCase()}
       </FloorText>
-      <FloorText at={[westA + 0.04, TITLE_Z + 0.62]} y={GROUND_Y + 0.01} size={0.38} color={palette.brass}>
+      <FloorText at={[westA + 0.05, TITLE_Z + 0.84]} y={GROUND_Y + 0.01} size={TITLE_SIZE * 0.38} color={palette.brass}>
         YOUR CREW
       </FloorText>
     </group>

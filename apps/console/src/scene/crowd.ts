@@ -3,6 +3,7 @@ import type { Bot, CrewState } from '../crew/types'
 import { peerStatus } from '../status'
 import {
   GATEWAY_SPOT,
+  OFFICE_FLOOR,
   PEER_CHIEF,
   PEER_FLOOR,
   PEER_GUEST,
@@ -52,8 +53,8 @@ interface Member extends Role {
   done: Set<string>
 }
 
-const BRISK = 1.75
-const STROLL = 0.95
+const BRISK = 1.9
+const STROLL = 1.1
 const ERRAND_STAY = 1.4
 /** Two walkers on their way stay at least this far apart. A little over two bodies, because the trip is only tried out roughly. */
 const TOUCH = 2 * BODY + 0.25
@@ -63,6 +64,9 @@ const LOOK_AGAIN = 0.3
 /** Strollers stop at least this far from each other, so two heads never look like one from the camera. */
 const APART = 2.4
 
+/** True while a delegation is at the door or out with the paired Crew. */
+const delegating = (crew: CrewState) => crew.tasks.some((task) => task.peerId !== null && (task.state === 'running' || task.state === 'waiting'))
+
 /** The duties of a bot of the owner's Crew, read from what the Crew is doing. `order` counts the bots of its role. */
 export function dutiesFor(bot: Bot, crew: CrewState, stations: Map<string, Point>, order: number, selected: boolean): Duty[] {
   // A bot the owner picked comes to its desk to be looked at. Its errands stay on the list, so they are not forgotten.
@@ -70,14 +74,8 @@ export function dutiesFor(bot: Bot, crew: CrewState, stations: Map<string, Point
 
   if (bot.role === 'chief') {
     if (crew.chiefTurnActive) duties.push({ kind: 'work' })
-    // A delegation that has not left yet: the Chief waits at the door.
-    const leaving = crew.tasks.some(
-      (task) =>
-        task.peerId !== null &&
-        (task.state === 'running' || task.state === 'waiting') &&
-        !crew.peerTasks.some((peerTask) => peerTask.taskId === task.id),
-    )
-    if (leaving) duties.push({ kind: 'hold', stand: GATEWAY_SPOT })
+    // The Chief waits next to the door until the delegation is settled.
+    if (delegating(crew)) duties.push({ kind: 'hold', stand: GATEWAY_SPOT })
     // Each task that starts is handed over in person.
     for (const task of crew.tasks) {
       const assignee = crew.bots.find((candidate) => candidate.id === task.assigneeBotId)
@@ -91,8 +89,8 @@ export function dutiesFor(bot: Bot, crew: CrewState, stations: Map<string, Point
 
   const { activity, task } = botActivity(crew, bot)
   if (activity === 'completed' && task) duties.push({ kind: 'errand', key: `report:${task.id}`, stand: reportSpot(order) })
-  // A new bot waits at its desk for its first task. Later it is at the desk only to work.
-  else if (!task || (activity !== 'idle' && activity !== 'queued')) duties.push({ kind: 'work' })
+  // At the desk only to work. With no task, or with one that still waits its turn, a bot strolls.
+  else if (activity !== 'idle' && activity !== 'queued') duties.push({ kind: 'work' })
   return duties
 }
 
@@ -103,23 +101,27 @@ export const PEER_GUEST_ID = 'peer_guest'
  * Everyone who walks: the Chief and the Agent Bots of the owner's Crew, and the two bots of the paired Crew.
  * A Workflow Bot is a machine and stays where it is.
  */
-export function rolesFor(crew: CrewState, stations: Map<string, Point>, floor: Floor, selectedBotId: string | null): Role[] {
+export function rolesFor(crew: CrewState, stations: Map<string, Point>, selectedBotId: string | null): Role[] {
   let agents = 0
+  // While a delegation is at the door, nobody strolls to that side of the office, so no bot stands between the owner and the gate.
+  const spots = delegating(crew) ? STROLL_SPOTS.filter(([x]) => x < GATEWAY_SPOT.at[0] - 4) : STROLL_SPOTS
   const roles: Role[] = crew.bots
     .filter((bot) => bot.role !== 'workflow')
     .map((bot) => ({
       id: bot.id,
-      floor,
+      floor: OFFICE_FLOOR,
       post: stations.get(bot.id)!,
-      spots: STROLL_SPOTS,
+      spots,
       duties: dutiesFor(bot, crew, stations, bot.role === 'agent' ? agents++ : 0, bot.id === selectedBotId),
     }))
   const peer = crew.peers[0]
   if (peer) {
     const guestWorks = peerStatus(crew, peer).activity === 'running'
     const peerRole = { floor: PEER_FLOOR, spots: PEER_STROLL_SPOTS }
-    roles.push({ ...peerRole, id: PEER_CHIEF_ID, post: PEER_CHIEF, duties: [] })
-    roles.push({ ...peerRole, id: PEER_GUEST_ID, post: PEER_GUEST, duties: guestWorks ? [{ kind: 'work' }] : [] })
+    // While their bot works on the task, their Chief stands at its own post, so it never walks in front of that bot.
+    const duties: Duty[] = guestWorks ? [{ kind: 'work' }] : []
+    roles.push({ ...peerRole, id: PEER_CHIEF_ID, post: PEER_CHIEF, duties })
+    roles.push({ ...peerRole, id: PEER_GUEST_ID, post: PEER_GUEST, duties })
   }
   return roles
 }
@@ -185,19 +187,25 @@ function setOff(member: Member, stand: Stand, pace: number): boolean {
   return true
 }
 
-/** A free place to stroll to: not where the walker stands, and not where someone else is or is going. */
+/**
+ * A free place to stroll to: not where the walker stands, and not where someone else is or is going.
+ * Of three such places it takes the one with the most room around it, so the Crew spreads over the office instead of gathering in a corner.
+ */
 function pickSpot(member: Member, random: () => number): Point | undefined {
   const others = [...crowd.values()].filter((other) => other !== member && other.floor === member.floor)
+  /** The distance from a place to the nearest other walker, or to where that one is going. */
+  const room = (spot: Point) =>
+    Math.min(
+      ...others
+        .flatMap((other): Point[] => [[other.walker.x, other.walker.z], ...other.walker.path.slice(-1)])
+        .map(([x, z]) => Math.hypot(spot[0] - x, spot[1] - z)),
+    )
   const open = [...member.spots, member.post].filter(
-    (spot) =>
-      (spot === member.post || isFree(member.floor, spot[0], spot[1])) &&
-      !near(spot, member.walker.x, member.walker.z, 1.5) &&
-      others.every((other) => {
-        const goal = other.walker.path.at(-1)
-        return !near(spot, other.walker.x, other.walker.z, APART) && !(goal && near(spot, goal[0], goal[1], APART))
-      }),
+    (spot) => (spot === member.post || isFree(member.floor, spot[0], spot[1])) && !near(spot, member.walker.x, member.walker.z, 1.5) && room(spot) >= APART,
   )
-  return open[Math.floor(random() * open.length)]
+  if (open.length === 0) return undefined
+  const picks = [0, 1, 2].map(() => open[Math.floor(random() * open.length)]!)
+  return picks.reduce((best, spot) => (room(spot) > room(best) ? spot : best))
 }
 
 /**
