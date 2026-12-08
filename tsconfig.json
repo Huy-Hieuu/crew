@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "include": ["packages/*/src", "apps/agent-runner/src", "apps/server/src", "trials/*/src", "tests/*/src", "scripts"],
+  "exclude": ["apps/console", "node_modules"]
+}

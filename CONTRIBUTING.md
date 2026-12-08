@@ -3,6 +3,11 @@
 Crew is at the design stage.
 Right now the most useful contributions are reviews of the [design](docs/design.md), the [plan](docs/plan.md) and the [decision records](docs/decisions/README.md).
 
+## Development setup
+
+Install Node.js 26 (at least 26.13.0), then run `npm ci` from the repository root.
+Run `npm run check` to check formatting, lint, types and tests.
+
 ## How the plan works
 
 - The plan is a list of phases ordered by dependency.
