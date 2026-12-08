@@ -1,6 +1,6 @@
 # 0013 - First goal domain: research that ends in a document
 
-Status: Proposed - default, awaiting owner confirmation
+Status: Accepted
 
 ## Context
 

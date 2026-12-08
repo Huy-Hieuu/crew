@@ -1,6 +1,6 @@
 # 0002 - Hosting shape: one Crew server, self-hosted single owner first
 
-Status: Proposed - default, awaiting owner confirmation
+Status: Accepted
 
 ## Context
 

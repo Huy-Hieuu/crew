@@ -6,6 +6,8 @@ It follows the [design](design.md) and the [decision records](decisions/README.m
 Phases are ordered by dependency only.
 This plan contains no dates, durations or effort estimates.
 
+Task-level briefs for Phases 0 and 1, one per worker session, are in [implementation](implementation/README.md).
+
 ## The MVP
 
 The MVP is the smallest working system that shows the whole vision.
@@ -71,7 +73,8 @@ Where each MVP point is delivered:
 
 Goal: remove the assumptions that could break the design, before anything is built on them.
 
-Depends on: the project owner's confirmation of the decision records that are still proposed ([hosting shape](decisions/0002-hosting-shape.md), [language](decisions/0012-language.md), [first goal domain](decisions/0013-first-goal-domain.md)).
+Depends on: no earlier phase.
+The decision records it builds on are all accepted, including the [hosting shape](decisions/0002-hosting-shape.md), the [language](decisions/0012-language.md) and the [first goal domain](decisions/0013-first-goal-domain.md).
 
 In scope:
 
