@@ -1127,7 +1127,7 @@ Crew is a new codebase, but most of its ideas were proven elsewhere first.
 - [OpenMausBot](https://github.com/milind-soni/OpenMausBot) (Apache-2.0): persistent bots with identity and memory, one record for delegated work, approvals that fail closed, and a credential broker outside the sandbox.
   Crew ports proven pieces from it with attribution ([decision 0001](decisions/0001-starting-point.md)).
 - [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents) (Anthropic): the event inbox, timers, memory, permissions and outbox as the parts of an agent that sleeps and wakes on events.
-  Crew's Chief inbox, job table, memory rules and approvals have the same shape, and four details were taken from it (section 13.2).
+  Crew's Chief inbox, job table, memory rules and approvals have the same shape, and five details were taken from it (section 13.2).
 - [A2A](https://github.com/a2aproject/A2A): the protocol between Crews.
 - [MCP](https://github.com/modelcontextprotocol/modelcontextprotocol): the protocol between bots and tools.
 - [Claude Code](https://code.claude.com/docs/en/headless) and the [Codex CLI](https://learn.chatgpt.com/docs/non-interactive-mode), both in headless mode: the first execution backends.
