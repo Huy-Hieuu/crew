@@ -4,7 +4,7 @@ import type { CrewState, Task } from '../crew/types'
 import { describeEvent, money, taskStatus } from '../status'
 import { useConsole, type Selection } from '../store'
 import { activityColor } from '../theme'
-import { StateTag } from './parts'
+import { StateIcon, StateTag } from './parts'
 
 type View = 'tasks' | 'timeline'
 
@@ -17,7 +17,7 @@ function TaskRow({ crew, task }: { crew: CrewState; task: Task }) {
   const cost = taskCost(crew, task.id)
   return (
     <button type="button" className="task" onClick={() => select(target)} disabled={!target}>
-      <span className="dot" style={{ background: activityColor[status.activity] }} />
+      <StateIcon activity={status.activity} />
       <span className="task__title">{task.title}</span>
       <span className="task__cost">{cost > 0 ? money(cost) : ''}</span>
       <span className="task__meta">

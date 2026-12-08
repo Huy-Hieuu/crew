@@ -5,7 +5,7 @@ import type { Activity } from '../crew/reducer'
 import { CHIEF_ID } from '../crew/scenario'
 import type { CrewEvent, CrewState } from '../crew/types'
 import { activityColor, palette } from '../theme'
-import { CHIEF, GATEWAY, pathBetween, peerPath, type Point } from './layout'
+import { gatewayLane, laneTo, peerPath, type Point } from './layout'
 import { ReducedMotion } from './motion'
 
 /** A flat strip along a curve: the lane a task travels on. */
@@ -78,7 +78,7 @@ function flightsFor(event: CrewEvent, crew: CrewState, stations: Map<string, Poi
   })
   const lane = (botId: string | null | undefined) => {
     const station = botId && botId !== CHIEF_ID ? stations.get(botId) : undefined
-    return station ? pathBetween(CHIEF, station) : null
+    return station ? laneTo(station) : null
   }
   switch (event.type) {
     case 'bot.created': {
@@ -94,7 +94,7 @@ function flightsFor(event: CrewEvent, crew: CrewState, stations: Map<string, Poi
       return []
     }
     case 'approval.requested':
-      return [token(pathBetween(CHIEF, GATEWAY, 0.05), 'waiting', 1.3)]
+      return [token(gatewayLane, 'waiting', 1.3)]
     case 'peer.task_sent':
       return [token(peerPath, 'running', 2.6)]
     case 'peer.result_received':

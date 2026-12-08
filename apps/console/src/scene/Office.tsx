@@ -3,14 +3,44 @@ import archivoBlack from '@fontsource/archivo-black/files/archivo-black-latin-40
 import { useMemo } from 'react'
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 import { palette } from '../theme'
-import { DECK_A, DECK_B, GROUND_Y, TITLE_Z, WALKWAY, type Point } from './layout'
+import {
+  AGENT_SLOTS,
+  CHIEF,
+  COFFEE_TABLE,
+  COUNTER,
+  DECK_A,
+  DECK_B,
+  DESK,
+  DESK_AHEAD,
+  GROUND_Y,
+  PEER_GUEST,
+  PEER_PLANT,
+  PEER_SHELF,
+  PLANTS,
+  SHELF,
+  SOFA,
+  TITLE_Z,
+  WALKWAY,
+  type Point,
+} from './layout'
 
 const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0]
 const WALL_HEIGHT = 0.6
 const WALL_THICKNESS = 0.18
 const DECK_THICKNESS = -GROUND_Y
 
-/** A fine speckle, so the big flat floor reads as a material and not as a fill. */
+type Triple = [number, number, number]
+
+function Box({ at, size, color, shadow = true }: { at: Triple; size: Triple; color: string; shadow?: boolean }) {
+  return (
+    <mesh position={at} castShadow={shadow} receiveShadow>
+      <boxGeometry args={size} />
+      <meshLambertMaterial color={color} />
+    </mesh>
+  )
+}
+
+/** A fine speckle, so the big flat ground reads as a material and not as a fill. */
 function speckleTexture() {
   const size = 256
   const canvas = document.createElement('canvas')
@@ -20,7 +50,7 @@ function speckleTexture() {
   context.fillRect(0, 0, size, size)
   for (let dot = 0; dot < 3200; dot++) {
     const light = Math.random() > 0.45
-    context.fillStyle = light ? `rgba(255,255,255,${0.35 + Math.random() * 0.5})` : `rgba(0,0,40,${0.05 + Math.random() * 0.1})`
+    context.fillStyle = light ? `rgba(255,255,255,${0.35 + Math.random() * 0.5})` : `rgba(0,0,0,${0.06 + Math.random() * 0.12})`
     const side = 0.8 + Math.random() * 1.3
     context.fillRect(Math.random() * size, Math.random() * size, side, side)
   }
@@ -37,18 +67,13 @@ function Ground() {
   return (
     <mesh rotation={FLAT} position={[0, GROUND_Y, 0]} receiveShadow>
       <planeGeometry args={[700, 700]} />
-      <meshLambertMaterial color={palette.cobalt} map={speckle} />
+      <meshLambertMaterial color={palette.ground} map={speckle} />
     </mesh>
   )
 }
 
 function Slab({ at, size }: { at: Point; size: [number, number] }) {
-  return (
-    <mesh position={[at[0], -DECK_THICKNESS / 2, at[1]]} castShadow receiveShadow>
-      <boxGeometry args={[size[0], DECK_THICKNESS, size[1]]} />
-      <meshLambertMaterial color={palette.paper} />
-    </mesh>
-  )
+  return <Box at={[at[0], -DECK_THICKNESS / 2, at[1]]} size={[size[0], DECK_THICKNESS, size[1]]} color={palette.floor} />
 }
 
 function Wall({ from, to }: { from: Point; to: Point }) {
@@ -61,7 +86,7 @@ function Wall({ from, to }: { from: Point; to: Point }) {
       receiveShadow
     >
       <boxGeometry args={[length + WALL_THICKNESS, WALL_HEIGHT, WALL_THICKNESS]} />
-      <meshLambertMaterial color={palette.paperBright} />
+      <meshLambertMaterial color={palette.wall} />
     </mesh>
   )
 }
@@ -92,10 +117,11 @@ function Deck({ deck, door }: { deck: typeof DECK_A; door?: number }) {
   )
 }
 
-function Rug({ at, size, color }: { at: Point; size: [number, number]; color: string }) {
+/** A soft floor area. It marks a part of the open room without closing it off. */
+function Rug({ at, size, color }: { at: Point; size: [number, number] | number; color: string }) {
   return (
     <mesh rotation={FLAT} position={[at[0], 0.012, at[1]]} receiveShadow>
-      <planeGeometry args={size} />
+      {typeof size === 'number' ? <circleGeometry args={[size, 64]} /> : <planeGeometry args={size} />}
       <meshLambertMaterial color={color} />
     </mesh>
   )
@@ -106,13 +132,15 @@ function FloorText({
   at,
   y = 0.02,
   size,
-  color,
+  color = palette.ink,
+  opacity = 1,
   children,
 }: {
   at: Point
   y?: number
   size: number
-  color: string
+  color?: string
+  opacity?: number
   children: string
 }) {
   return (
@@ -121,6 +149,7 @@ function FloorText({
       fontSize={size}
       letterSpacing={0.06}
       color={color}
+      fillOpacity={opacity}
       anchorX="left"
       anchorY="bottom"
       rotation={FLAT}
@@ -128,6 +157,109 @@ function FloorText({
     >
       {children}
     </Text>
+  )
+}
+
+/** A desk with a laptop. Whoever works at `seat` stands north of it and faces the viewer. */
+function Desk({ seat }: { seat: Point }) {
+  return (
+    <group position={[seat[0], 0, seat[1] + DESK_AHEAD]}>
+      <Box at={[0, 0.63, 0]} size={[DESK.w, 0.06, DESK.d]} color={palette.wood} />
+      {[-1, 1].map((side) => (
+        <Box key={side} at={[side * (DESK.w / 2 - 0.05), 0.3, 0]} size={[0.06, 0.6, DESK.d - 0.08]} color={palette.wall} />
+      ))}
+      <Box at={[0, 0.672, -0.08]} size={[0.46, 0.024, 0.3]} color={palette.ink} shadow={false} />
+      <mesh position={[0, 0.8, 0.1]} rotation={[0.3, 0, 0]} castShadow>
+        <boxGeometry args={[0.46, 0.3, 0.02]} />
+        <meshLambertMaterial color={palette.ink} />
+      </mesh>
+      <Box at={[0.52, 0.71, -0.06]} size={[0.1, 0.1, 0.1]} color={palette.wall} />
+    </group>
+  )
+}
+
+function Sofa() {
+  const { x, z, w, d } = SOFA
+  return (
+    <group position={[x, 0, z]}>
+      <Box at={[0.06, 0.22, 0]} size={[w - 0.12, 0.28, d - 0.36]} color={palette.slate} />
+      <Box at={[-w / 2 + 0.13, 0.42, 0]} size={[0.26, 0.84, d]} color={palette.slate} />
+      {[-1, 1].map((side) => (
+        <Box key={side} at={[0.06, 0.3, side * (d / 2 - 0.1)]} size={[w - 0.12, 0.6, 0.2]} color={palette.slate} />
+      ))}
+    </group>
+  )
+}
+
+function CoffeeTable() {
+  const { x, z, w, d } = COFFEE_TABLE
+  return (
+    <group position={[x, 0, z]}>
+      <Box at={[0, 0.36, 0]} size={[w, 0.06, d]} color={palette.wood} />
+      <Box at={[0, 0.17, 0]} size={[w - 0.3, 0.33, d - 0.4]} color={palette.ink} />
+      <Box at={[0.1, 0.43, 0.2]} size={[0.3, 0.05, 0.22]} color={palette.wall} shadow={false} />
+    </group>
+  )
+}
+
+/** The coffee corner: a counter against the north wall. */
+function Counter() {
+  const { x, z, w, d } = COUNTER
+  return (
+    <group position={[x, 0, z]}>
+      <Box at={[0, 0.42, 0]} size={[w, 0.84, d]} color={palette.wall} />
+      <Box at={[0, 0.87, 0]} size={[w + 0.06, 0.06, d + 0.06]} color={palette.wood} />
+      <Box at={[-0.65, 1.14, -0.04]} size={[0.42, 0.48, 0.36]} color={palette.ink} />
+      {[0.1, 0.36, 0.62].map((cup) => (
+        <Box key={cup} at={[cup, 0.95, 0.05]} size={[0.11, 0.11, 0.11]} color={palette.wall} shadow={false} />
+      ))}
+    </group>
+  )
+}
+
+const BOOKS = [palette.denim, palette.ochre, palette.plum, palette.leaf, palette.slate, palette.wall]
+
+/** Open shelves against a north wall, with a few books on each board. */
+function Shelf({ block }: { block: typeof SHELF }) {
+  const { x, z, w, d } = block
+  const boards = [0.42, 0.9, 1.38]
+  return (
+    <group position={[x, 0, z]}>
+      {[-1, 1].map((side) => (
+        <Box key={side} at={[side * (w / 2 - 0.03), 0.72, 0]} size={[0.06, 1.44, d]} color={palette.wood} />
+      ))}
+      {boards.map((y) => (
+        <Box key={y} at={[0, y, 0]} size={[w - 0.1, 0.05, d]} color={palette.wood} />
+      ))}
+      {boards.slice(0, 2).flatMap((y, row) =>
+        Array.from({ length: Math.floor((w - 0.5) / 0.19) }, (_, index) => {
+          const book = index + row * 3
+          // Every fourth place is left empty, so the rows do not look stamped.
+          if (book % 4 === 3) return null
+          const height = 0.3 + ((book * 7) % 5) * 0.022
+          return (
+            <Box
+              key={`${row}-${index}`}
+              at={[-w / 2 + 0.34 + index * 0.19, y + 0.025 + height / 2, 0.02]}
+              size={[0.13, height, d - 0.16]}
+              color={BOOKS[book % BOOKS.length]!}
+              shadow={false}
+            />
+          )
+        }),
+      )}
+    </group>
+  )
+}
+
+function Plant({ at }: { at: Point }) {
+  return (
+    <group position={[at[0], 0, at[1]]}>
+      <Box at={[0, 0.21, 0]} size={[0.42, 0.42, 0.42]} color={palette.wall} />
+      <Box at={[0, 0.6, 0]} size={[0.62, 0.36, 0.62]} color={palette.leaf} />
+      <Box at={[0.05, 0.92, -0.04]} size={[0.46, 0.3, 0.46]} color={palette.leaf} />
+      <Box at={[-0.03, 1.19, 0.03]} size={[0.28, 0.26, 0.28]} color={palette.leaf} />
+    </group>
   )
 }
 
@@ -144,16 +276,18 @@ function Walkway() {
       <Slab at={[eastA + landingWidth / 2, WALKWAY.door]} size={[landingWidth, landingDepth]} />
       <Slab at={[WALKWAY.x, frontB + length / 2]} size={[WALKWAY.width, length]} />
       {[-1, 1].map((side) => (
-        <mesh key={side} position={[WALKWAY.x + (side * WALKWAY.width) / 2, 0.14, frontB + length / 2]} castShadow>
-          <boxGeometry args={[0.1, 0.28, length]} />
-          <meshLambertMaterial color={palette.paperBright} />
-        </mesh>
+        <Box
+          key={side}
+          at={[WALKWAY.x + (side * WALKWAY.width) / 2, 0.14, frontB + length / 2]}
+          size={[0.1, 0.28, length]}
+          color={palette.wall}
+        />
       ))}
     </group>
   )
 }
 
-/** The static world: the floor, both offices, the painted zones and the walkway between the Crews. */
+/** The static world: the ground, the open office and its furniture, the paired Crew's office, and the walkway between them. */
 export function Office({ crewName, peerName }: { crewName: string; peerName: string }) {
   const westA = DECK_A.x - DECK_A.w / 2
   return (
@@ -163,27 +297,43 @@ export function Office({ crewName, peerName }: { crewName: string; peerName: str
       <Deck deck={DECK_B} />
       <Walkway />
 
-      <Rug at={[-4.6, 0]} size={[3.6, 8.4]} color={palette.navy} />
-      <FloorText at={[-6.1, 3.95]} size={0.3} color={palette.white}>
+      <Rug at={[CHIEF[0], 0.05]} size={2.1} color={palette.stone} />
+      <FloorText at={[-3.5, 2.8]} size={0.24} opacity={0.34}>
         CHIEF OF STAFF
       </FloorText>
-      <Rug at={[1.5, -2.75]} size={[6.2, 3.4]} color="#cbd8ff" />
-      <FloorText at={[-1.35, -1.2]} size={0.3} color={palette.cobalt}>
+      <Rug at={[0.8, -3.1]} size={[12.2, 3.2]} color={palette.mist} />
+      <FloorText at={[-5.1, -1.68]} size={0.24} opacity={0.34}>
         AGENT BOTS
       </FloorText>
-      <Rug at={[1.5, 2.75]} size={[6.2, 3.4]} color={palette.yellow} />
-      <FloorText at={[-1.35, 4.3]} size={0.3} color={palette.ink}>
+      <Rug at={[2.6, 3.4]} size={[6.6, 3.6]} color={palette.sand} />
+      <FloorText at={[-0.5, 5.02]} size={0.24} opacity={0.34}>
         WORKFLOW BOTS
       </FloorText>
-      <Rug at={[DECK_B.x, DECK_B.z - 0.1]} size={[DECK_B.w - 1.1, DECK_B.d - 1.2]} color="#ecd4e6" />
-      <FloorText at={[DECK_B.x - 0.7, DECK_B.z + DECK_B.d / 2 - 0.95]} size={0.4} color={palette.plum}>
+      <Rug at={[-7, 3.5]} size={[2.8, 3.4]} color={palette.sage} />
+
+      {AGENT_SLOTS.map((seat) => (
+        <Desk key={seat.join()} seat={seat} />
+      ))}
+      <Sofa />
+      <CoffeeTable />
+      <Counter />
+      <Shelf block={SHELF} />
+      {PLANTS.map((at) => (
+        <Plant key={at.join()} at={at} />
+      ))}
+
+      <Rug at={[DECK_B.x, DECK_B.z]} size={[DECK_B.w - 0.9, DECK_B.d - 0.9]} color={palette.mauve} />
+      <FloorText at={[DECK_B.x - DECK_B.w / 2 + 0.7, DECK_B.z + DECK_B.d / 2 - 0.62]} size={0.3} color={palette.plum}>
         {peerName.toUpperCase()}
       </FloorText>
+      <Desk seat={PEER_GUEST} />
+      <Shelf block={PEER_SHELF} />
+      <Plant at={PEER_PLANT} />
 
-      <FloorText at={[westA, TITLE_Z]} y={GROUND_Y + 0.01} size={1.5} color={palette.white}>
+      <FloorText at={[westA, TITLE_Z]} y={GROUND_Y + 0.01} size={1} color={palette.wall}>
         {crewName.toUpperCase()}
       </FloorText>
-      <FloorText at={[westA + 0.06, TITLE_Z + 0.95]} y={GROUND_Y + 0.01} size={0.56} color={palette.yellow}>
+      <FloorText at={[westA + 0.04, TITLE_Z + 0.62]} y={GROUND_Y + 0.01} size={0.38} color={palette.brass}>
         YOUR CREW
       </FloorText>
     </group>

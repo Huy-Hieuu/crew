@@ -35,7 +35,11 @@ export function gatewayStatus(crew: CrewState): Status {
   if (task.state === 'waiting' && task.waitingOn === 'peer') return { activity: 'running', text: `sent to ${peer?.name ?? 'peer'}` }
   if (task.state === 'failed') return { activity: 'failed', text: task.outcome === 'denied' ? 'not sent' : 'failed' }
   if (task.state === 'completed') return { activity: 'completed', text: 'result received' }
-  return { activity: taskActivity(crew, task), text: 'checking the grant' }
+  // Running: the door opens only once the owner approved this task or it has already gone out. Until then the Gateway is still checking.
+  const cleared =
+    crew.approvals.some((approval) => approval.taskId === task.id && approval.state === 'approved') ||
+    crew.peerTasks.some((peerTask) => peerTask.taskId === task.id)
+  return cleared ? { activity: 'running', text: 'door open' } : { activity: 'queued', text: 'checking the grant' }
 }
 
 /** What the paired Crew reports over A2A. How it decides inside is not shown to a peer. */

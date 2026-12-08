@@ -1,25 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ApprovalDecision } from './client'
 import { createMockCrewClient } from './mockClient'
+import { play } from './play'
 import { applyEvent, botActivity, foldEvents, isTerminal, pendingApprovals, rootTask, totalSpend } from './reducer'
-import { APPROVAL_ID, CREW_ID, DELEGATED_TASK_ID, ROOT_TASK_ID, SAMPLE_GOAL, initialSnapshot, scenario } from './scenario'
+import { APPROVAL_ID, CREW_ID, DELEGATED_TASK_ID, ROOT_TASK_ID, SAMPLE_GOAL, initialSnapshot } from './scenario'
 import type { CrewEvent } from './types'
-
-/** Plays the whole script without timers, answering the approval gate with `decision`. */
-function play(decision: ApprovalDecision): CrewEvent[] {
-  const events: CrewEvent[] = []
-  const script = scenario(SAMPLE_GOAL)
-  let next = script.next()
-  while (!next.done) {
-    if ('gate' in next.value) {
-      next = script.next({ decision, words: 'Go ahead, this once.' })
-      continue
-    }
-    events.push({ ...next.value.event, seq: events.length + 1, crewId: CREW_ID, traceId: ROOT_TASK_ID, at: 0 })
-    next = script.next()
-  }
-  return events
-}
 
 const stateAt = (events: CrewEvent[], lastIndex: number) => foldEvents(initialSnapshot(), events.slice(0, lastIndex + 1))
 

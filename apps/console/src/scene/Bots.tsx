@@ -1,17 +1,42 @@
 import { Html, useCursor } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Color, MathUtils, Vector3, type Group, type Mesh, type MeshBasicMaterial } from 'three'
 import type { Activity } from '../crew/reducer'
 import { hudInsets } from '../hud/metrics'
+import { StateIcon } from '../hud/parts'
 import type { Status } from '../status'
 import { activityColor, palette } from '../theme'
-import { FACING, type Point } from './layout'
+import { walkerOf } from './crowd'
+import type { Point } from './layout'
 import { ReducedMotion } from './motion'
 
 const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0]
 /** Half the width of a short name plate, in pixels: how far a plate reaches to each side of its bot. */
 const PLATE_REACH = 70
+
+const PLATE_GAP = 4
+/** Where each visible name plate wants to be, in screen pixels. Bots walk, so their plates meet. */
+const plates = new Map<HTMLElement, { x: number; y: number }>()
+
+/** Moves name plates that would overlap apart, up or down. Run once per frame. The plate of the earlier station keeps its place. */
+export function settlePlates(): void {
+  const placed: { x: number; y: number; w: number; h: number }[] = []
+  for (const [element, { x, y }] of plates) {
+    const w = element.offsetWidth
+    const h = element.offsetHeight
+    let shift = 0
+    for (let pass = 0; pass < 3; pass++) {
+      const blocker = placed.find(
+        (other) => Math.abs(x - other.x) < (w + other.w) / 2 + PLATE_GAP && Math.abs(y + shift - other.y) < (h + other.h) / 2 + PLATE_GAP,
+      )
+      if (!blocker) break
+      shift = blocker.y + (y + shift >= blocker.y ? 1 : -1) * ((h + blocker.h) / 2 + PLATE_GAP) - y
+    }
+    element.style.translate = `0 ${shift}px`
+    placed.push({ x, y: y + shift, w, h })
+  }
+}
 
 /** A colour bright enough to pass the bloom threshold. */
 const glow = (hex: string, strength = 2.3) => new Color(hex).multiplyScalar(strength)
@@ -20,27 +45,46 @@ function useGlow(activity: Activity, strength = 2.3) {
   return useMemo(() => glow(activityColor[activity], activity === 'idle' ? 0.9 : strength), [activity, strength])
 }
 
-/** The ring on the floor that carries a station's state: it turns while work runs and pulses while it waits. */
+// The ring has a shape per state, so it reads without its colour:
+// whole when nothing moves, one open arc for work, two for a new attempt, four dashes for a wait, three for a failure.
+const RING: Record<Activity, { arcs: number; drawn: number; inner: number }> = {
+  idle: { arcs: 1, drawn: 1, inner: 0.87 },
+  queued: { arcs: 1, drawn: 1, inner: 0.84 },
+  completed: { arcs: 1, drawn: 1, inner: 0.78 },
+  running: { arcs: 1, drawn: 0.72, inner: 0.8 },
+  recovering: { arcs: 2, drawn: 0.7, inner: 0.8 },
+  waiting: { arcs: 4, drawn: 0.6, inner: 0.8 },
+  failed: { arcs: 3, drawn: 0.78, inner: 0.8 },
+}
+
+/** The ring on the floor that carries a state: it turns while work runs and pulses while it waits. */
 function StateRing({ activity }: { activity: Activity }) {
-  const ring = useRef<Mesh>(null)
+  const ring = useRef<Group>(null)
   const reduced = useContext(ReducedMotion)
   const color = useGlow(activity)
+  const { arcs, drawn, inner } = RING[activity]
   const turning = !reduced && (activity === 'running' || activity === 'recovering')
 
   useFrame(({ clock }, delta) => {
-    const mesh = ring.current
-    if (!mesh) return
-    if (turning) mesh.rotation.z -= delta * (activity === 'recovering' ? 4.2 : 1.7)
+    const group = ring.current
+    if (!group) return
+    if (turning) group.rotation.z -= delta * (activity === 'recovering' ? 4.2 : 1.7)
     const beat = activity === 'waiting' ? 3.6 : activity === 'failed' ? 9 : 0
-    const material = mesh.material as MeshBasicMaterial
-    material.opacity = beat && !reduced ? 0.55 + 0.45 * Math.sin(clock.elapsedTime * beat) : 1
+    const opacity = beat && !reduced ? 0.55 + 0.45 * Math.sin(clock.elapsedTime * beat) : 1
+    for (const arc of group.children) ((arc as Mesh).material as MeshBasicMaterial).opacity = opacity
   })
 
   return (
-    <mesh ref={ring} rotation={FLAT} position={[0, 0.046, 0]}>
-      <ringGeometry args={[0.8, 0.93, 72, 1, 0, turning ? Math.PI * 1.45 : Math.PI * 2]} />
-      <meshBasicMaterial color={color} toneMapped={false} transparent />
-    </mesh>
+    <group ref={ring} rotation={FLAT} position={[0, 0.05, 0]}>
+      {Array.from({ length: arcs }, (_, index) => (
+        <mesh key={index}>
+          <ringGeometry
+            args={[inner, 0.93, Math.ceil(72 / arcs), 1, (index / arcs) * Math.PI * 2, ((Math.PI * 2) / arcs) * drawn]}
+          />
+          <meshBasicMaterial color={color} toneMapped={false} transparent />
+        </mesh>
+      ))}
+    </group>
   )
 }
 
@@ -63,7 +107,10 @@ function Spawn({ children }: { children: ReactNode }) {
 }
 
 interface StationProps {
+  /** Where it works. A walker starts here and then goes where the crowd takes it. */
   at: Point
+  /** Set for a bot that walks. A machine or the Gateway stays at `at`. */
+  walkerId?: string
   name: string
   status: Status
   selected: boolean
@@ -75,33 +122,51 @@ interface StationProps {
   children: ReactNode
 }
 
-/** A place on the floor: a mat with a state ring, whoever works there, and a name plate. */
-export function Station({ at, name, status, selected, onSelect, plateAt, detail, children }: StationProps) {
+/** A bot, a machine or the Gateway on the floor: a dark base with a state ring, the body, and a name plate. */
+export function Station({ at, walkerId, name, status, selected, onSelect, plateAt, detail, children }: StationProps) {
   const [hovered, setHovered] = useState(false)
   useCursor(hovered)
   const color = activityColor[status.activity]
+  const group = useRef<Group>(null)
   const plate = useRef<HTMLButtonElement>(null)
   const anchor = useMemo(() => new Vector3(), [])
+  const spot = useRef({ x: 0, y: 0 })
 
-  // A plate that would sit under the HUD hides whole, so none is cut off by a panel or peeks out between two.
   useFrame(({ camera, size }) => {
+    const walker = walkerId ? walkerOf(walkerId) : undefined
+    const x = walker?.x ?? at[0]
+    const z = walker?.z ?? at[1]
+    if (group.current) {
+      group.current.position.set(x, 0, z)
+      group.current.rotation.y = walker?.heading ?? 0
+    }
+    // A plate that would sit under the HUD hides whole, so none is cut off by a panel or peeks out between two.
     const element = plate.current
     if (!element) return
-    anchor.set(at[0], plateAt, at[1]).project(camera)
-    const x = (anchor.x + 1) * 0.5 * size.width
-    const y = (1 - anchor.y) * 0.5 * size.height
+    anchor.set(x, plateAt, z).project(camera)
+    const px = (anchor.x + 1) * 0.5 * size.width
+    const py = (1 - anchor.y) * 0.5 * size.height
     const insets = hudInsets(size.width, size.height)
     const clear =
-      x - PLATE_REACH > insets.left &&
-      x + PLATE_REACH < size.width - insets.right &&
-      y - 20 > insets.top &&
-      y + 20 < size.height - insets.bottom
+      px - PLATE_REACH > insets.left &&
+      px + PLATE_REACH < size.width - insets.right &&
+      py - 20 > insets.top &&
+      py + 20 < size.height - insets.bottom
     if (element.hidden === clear) element.hidden = !clear
+    if (clear) {
+      spot.current.x = px
+      spot.current.y = py
+      plates.set(element, spot.current)
+    } else plates.delete(element)
   })
+  useEffect(() => {
+    const element = plate.current
+    return () => void (element && plates.delete(element))
+  }, [])
 
   return (
     <group
-      position={[at[0], 0, at[1]]}
+      ref={group}
       onClick={(event) => {
         event.stopPropagation()
         onSelect()
@@ -113,13 +178,13 @@ export function Station({ at, name, status, selected, onSelect, plateAt, detail,
       onPointerOut={() => setHovered(false)}
     >
       {selected && (
-        <mesh position={[0, 0.014, 0]}>
-          <boxGeometry args={[2.32, 0.028, 2.32]} />
-          <meshBasicMaterial color={palette.white} />
+        <mesh rotation={FLAT} position={[0, 0.024, 0]}>
+          <ringGeometry args={[1.06, 1.15, 64]} />
+          <meshBasicMaterial color={palette.brass} />
         </mesh>
       )}
-      <mesh position={[0, 0.02, 0]} receiveShadow>
-        <boxGeometry args={[2.1, 0.04, 2.1]} />
+      <mesh rotation={FLAT} position={[0, 0.02, 0]} receiveShadow>
+        <circleGeometry args={[1.06, 64]} />
         <meshLambertMaterial color={palette.ink} />
       </mesh>
       <StateRing activity={status.activity} />
@@ -131,11 +196,15 @@ export function Station({ at, name, status, selected, onSelect, plateAt, detail,
           className="plate"
           data-selected={selected}
           data-detail={detail || selected}
-          onClick={onSelect}
+          onClick={(event) => {
+            // The plate sits inside the element the scene listens on. Unstopped, the same click reaches the scene as a miss and clears the selection.
+            event.stopPropagation()
+            onSelect()
+          }}
           aria-label={`${name}, ${status.text}`}
           aria-pressed={selected}
         >
-          <span className="plate__led" style={{ background: color }} />
+          <StateIcon activity={status.activity} />
           <span className="plate__name">{name}</span>
           <span className="plate__status" style={{ color }}>
             {status.text}
@@ -152,55 +221,73 @@ interface BodyProps {
   phase: number
 }
 
-/** An Agent Bot or the Chief: a two-eyed walker that reasons, so it looks around, types and slumps. */
+/** An Agent Bot or the Chief: a two-eyed walker that reasons, so it walks about, looks around, types and slumps. */
 export function WalkerBody({
   activity,
   phase,
   uniform,
+  walkerId,
   chief = false,
-}: BodyProps & { uniform: string; chief?: boolean }) {
+}: BodyProps & { uniform: string; walkerId: string; chief?: boolean }) {
   const body = useRef<Group>(null)
+  const legs = useRef<Group>(null)
   const head = useRef<Group>(null)
   const eyes = useRef<Group>(null)
   const armLeft = useRef<Mesh>(null)
   const armRight = useRef<Mesh>(null)
   const halo = useRef<Mesh>(null)
+  const stride = useRef(0)
   const reduced = useContext(ReducedMotion)
   const light = useGlow(activity, 2.6)
   const down = activity === 'failed'
-  const working = activity === 'running'
 
   useFrame(({ clock }, delta) => {
-    if (!body.current || !head.current || !eyes.current || !armLeft.current || !armRight.current) return
+    if (!body.current || !legs.current || !head.current || !eyes.current || !armLeft.current || !armRight.current) return
     const t = clock.elapsedTime + phase
     const live = !reduced
-    body.current.position.y = live && !down ? Math.sin(t * (working ? 6 : 1.8)) * (working ? 0.022 : 0.014) : 0
-    body.current.rotation.x = MathUtils.damp(body.current.rotation.x, down ? 0.36 : 0, 7, delta)
+    const speed = walkerOf(walkerId)?.speed ?? 0
+    // How much of a walk this is, from standing to a full stride.
+    const gait = Math.min(1, speed / 0.7)
+    // Work is done at the desk, so the hands only type while the bot stands.
+    const working = activity === 'running' && gait < 0.1
+    stride.current += speed * delta * 5.6
+    const step = Math.sin(stride.current)
+    const lift = Math.cos(stride.current)
+
+    const [left, right] = legs.current.children
+    left!.position.set(-0.17, 0.13 + Math.max(0, lift) * 0.05 * gait, step * 0.13 * gait)
+    right!.position.set(0.17, 0.13 + Math.max(0, -lift) * 0.05 * gait, -step * 0.13 * gait)
+
+    const idle = live && !down ? Math.sin(t * (working ? 6 : 1.8)) * (working ? 0.022 : 0.014) : 0
+    body.current.position.y = gait > 0.1 ? Math.abs(lift) * 0.03 * gait : idle
+    body.current.rotation.x = MathUtils.damp(body.current.rotation.x, down ? 0.36 : gait * 0.07, 7, delta)
     head.current.rotation.x = MathUtils.damp(head.current.rotation.x, down ? 0.4 : activity === 'waiting' ? -0.14 : 0, 7, delta)
-    head.current.rotation.y = live && !down && !working ? Math.sin(t * 0.7) * 0.16 : 0
+    head.current.rotation.y = live && !down && !working && gait < 0.1 ? Math.sin(t * 0.7) * 0.16 : 0
     head.current.rotation.z = live && working ? Math.sin(t * 3.2) * 0.05 : 0
     const reach = working ? -0.95 : down ? 0.18 : 0
-    armLeft.current.rotation.x = reach + (live && working ? Math.sin(t * 13) * 0.22 : 0)
-    armRight.current.rotation.x = reach + (live && working ? Math.cos(t * 13) * 0.22 : 0)
+    armLeft.current.rotation.x = reach + (live && working ? Math.sin(t * 13) * 0.22 : 0) - step * 0.5 * gait
+    armRight.current.rotation.x = reach + (live && working ? Math.cos(t * 13) * 0.22 : 0) + step * 0.5 * gait
     const blink = live && t % 3.6 < 0.11
     eyes.current.scale.y = down || blink ? 0.16 : 1
-    if (halo.current && live) halo.current.rotation.z += delta * (working ? 1.8 : 0.5)
+    if (halo.current && live) halo.current.rotation.z += delta * (activity === 'running' ? 1.8 : 0.5)
   })
 
   const torsoHeight = chief ? 0.72 : 0.5
   const shoulder = 0.26 + torsoHeight - 0.06
   const headAt = 0.26 + torsoHeight + 0.34
-  const skin = chief ? palette.paperBright : uniform
+  const skin = chief ? palette.wall : uniform
 
   return (
-    <group scale={chief ? 1.46 : 1.2} rotation={[0, FACING, 0]}>
-      <group ref={body}>
+    <group scale={chief ? 1.46 : 1.2}>
+      <group ref={legs}>
         {[-0.17, 0.17].map((x) => (
           <mesh key={x} position={[x, 0.13, 0]} castShadow>
             <boxGeometry args={[0.2, 0.26, 0.26]} />
             <meshLambertMaterial color={palette.ink} />
           </mesh>
         ))}
+      </group>
+      <group ref={body}>
         <mesh position={[0, 0.26 + torsoHeight / 2, 0]} castShadow>
           <boxGeometry args={[0.68, torsoHeight, 0.46]} />
           <meshLambertMaterial color={uniform} />
@@ -213,7 +300,7 @@ export function WalkerBody({
           [-0.4, 0.4].map((x) => (
             <mesh key={x} position={[x, shoulder + 0.07, 0]} castShadow>
               <boxGeometry args={[0.24, 0.08, 0.5]} />
-              <meshLambertMaterial color={palette.yellow} />
+              <meshLambertMaterial color={palette.brass} />
             </mesh>
           ))}
         <mesh ref={armLeft} position={[-0.43, shoulder, 0]} castShadow>
@@ -233,7 +320,7 @@ export function WalkerBody({
           {[-0.47, 0.47].map((x) => (
             <mesh key={x} position={[x, 0, 0]} castShadow>
               <boxGeometry args={[0.09, 0.26, 0.26]} />
-              <meshLambertMaterial color={chief ? palette.yellow : palette.paperBright} />
+              <meshLambertMaterial color={chief ? palette.brass : palette.wall} />
             </mesh>
           ))}
           <mesh position={[0, 0.01, 0.335]}>
@@ -244,7 +331,7 @@ export function WalkerBody({
             {[-0.17, 0.17].map((x) => (
               <mesh key={x} position={[x, 0, 0]}>
                 <boxGeometry args={[0.15, 0.12, 0.02]} />
-                <meshBasicMaterial color={down ? '#5d6478' : '#ffffff'} toneMapped={down} />
+                <meshBasicMaterial color={down ? '#6a6f7b' : '#ffffff'} toneMapped={down} />
               </mesh>
             ))}
           </group>
@@ -271,9 +358,9 @@ export function WalkerBody({
   )
 }
 
-const LAMP_PENDING = new Color('#3a4257')
+const LAMP_PENDING = new Color('#4b505c')
 
-/** A Workflow Bot: a one-eyed machine on a belt. It does not reason; it runs its steps in order. */
+/** A Workflow Bot: a one-eyed machine on a belt. It does not reason and does not walk; it runs its steps in order. */
 export function MachineBody({ activity, phase, step, steps }: BodyProps & { step: number | null; steps: number }) {
   const press = useRef<Mesh>(null)
   const parcels = useRef<Group>(null)
@@ -304,14 +391,14 @@ export function MachineBody({ activity, phase, step, steps }: BodyProps & { step
         {[0, 1, 2].map((index) => (
           <mesh key={index} castShadow>
             <boxGeometry args={[0.34, 0.22, 0.34]} />
-            <meshLambertMaterial color={palette.paperBright} />
+            <meshLambertMaterial color={palette.wall} />
           </mesh>
         ))}
       </group>
 
       <mesh position={[0, 0.4, -0.1]} castShadow>
         <boxGeometry args={[1.5, 0.8, 1.05]} />
-        <meshLambertMaterial color={palette.yellow} />
+        <meshLambertMaterial color={palette.ochre} />
       </mesh>
       <mesh position={[0, 0.1, -0.1]}>
         <boxGeometry args={[1.53, 0.14, 1.08]} />
@@ -319,7 +406,7 @@ export function MachineBody({ activity, phase, step, steps }: BodyProps & { step
       </mesh>
       <mesh position={[0, 1.02, -0.2]} castShadow>
         <boxGeometry args={[0.92, 0.46, 0.78]} />
-        <meshLambertMaterial color={palette.yellow} />
+        <meshLambertMaterial color={palette.ochre} />
       </mesh>
       <mesh position={[0, 1.04, 0.2]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.2, 0.2, 0.08, 20]} />
@@ -371,7 +458,7 @@ export function GatewayBody({ activity }: { activity: Activity }) {
       <group ref={arm} position={[0, 0.74, -0.98]}>
         <mesh position={[0, 0, 0.98]} castShadow>
           <boxGeometry args={[0.1, 0.14, 1.96]} />
-          <meshLambertMaterial color={palette.yellow} />
+          <meshLambertMaterial color={palette.brass} />
         </mesh>
         {[0.5, 1.1, 1.7].map((z) => (
           <mesh key={z} position={[0, 0, z]}>
@@ -390,7 +477,7 @@ export function PlanTable({ at, chips }: { at: Point; chips: Activity[] }) {
     <group position={[at[0], 0, at[1]]}>
       <mesh position={[0, 0.36, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.95, 0.8, 0.72, 8]} />
-        <meshLambertMaterial color={palette.paperBright} />
+        <meshLambertMaterial color={palette.wood} />
       </mesh>
       <mesh position={[0, 0.725, 0]}>
         <cylinderGeometry args={[0.82, 0.82, 0.02, 8]} />

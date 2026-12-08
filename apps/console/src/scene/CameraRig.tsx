@@ -66,10 +66,7 @@ export function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
 
   // Depend on the focused station only, so a new bot elsewhere does not pull the camera back.
   const station = focus.kind === 'bot' ? stations.get(focus.id) : undefined
-  const shot = useMemo(
-    () => shotFor(focus, station && focus.kind === 'bot' ? new Map([[focus.id, station]]) : new Map()),
-    [focus, station],
-  )
+  const shot = useMemo(() => shotFor(focus, station), [focus, station])
 
   useEffect(() => {
     const insets = hudInsets(size.width, size.height)

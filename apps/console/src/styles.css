@@ -1,22 +1,24 @@
 /* The HUD and the name plates. Colours mirror theme.ts. */
 
 :root {
-  --cobalt: #2443cc;
-  --cobalt-deep: #1b34a8;
-  --paper: #f1eadb;
-  --ink: #0c0f1a;
-  --yellow: #ffc83d;
-  --waiting: #ff9f1a;
-  --completed: #2ed58a;
-  --failed: #ff4b3e;
+  --backdrop: #1c1f25;
+  --paper: #f2efe9;
+  --ink: #121419;
+  --accent: #d8ba84;
+  --running: #5cb3e8;
+  --waiting: #f0a03c;
+  --completed: #45c49a;
+  --failed: #f06a52;
 
-  --surface: #0c0f1a;
-  --raised: rgba(241, 234, 219, 0.07);
-  --line: rgba(241, 234, 219, 0.14);
-  --line-strong: rgba(241, 234, 219, 0.3);
-  --text: #f6f1e6;
-  --text-soft: rgba(246, 241, 230, 0.72);
-  --text-faint: rgba(246, 241, 230, 0.56);
+  /* Text colours are opaque, so their contrast on the surface is a fixed number: 16, 10 and 7 to 1. */
+  --surface: #121419;
+  --raised: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.11);
+  --line-strong: rgba(255, 255, 255, 0.26);
+  --text: #f2efe9;
+  --text-soft: #c6c8ce;
+  --text-faint: #a0a5b0;
+  --shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
 
   --sans: 'Archivo Variable', system-ui, sans-serif;
   --mono: 'Martian Mono Variable', ui-monospace, monospace;
@@ -41,7 +43,7 @@ body,
 
 body {
   overflow: hidden;
-  background: var(--cobalt-deep);
+  background: var(--backdrop);
   color: var(--text);
   font-family: var(--sans);
   font-size: 14px;
@@ -65,7 +67,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--yellow);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -120,8 +122,8 @@ code,
   padding: 0 13px 0 10px;
   border: 0;
   border-radius: 15px;
-  background: var(--ink);
-  box-shadow: 0 8px 22px rgba(6, 12, 48, 0.38);
+  background: var(--surface);
+  box-shadow: var(--shadow);
   white-space: nowrap;
 }
 
@@ -131,15 +133,8 @@ code,
 
 .plate[data-selected='true'] {
   box-shadow:
-    0 0 0 2px var(--text),
-    0 8px 22px rgba(6, 12, 48, 0.38);
-}
-
-.plate__led {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
+    0 0 0 2px var(--accent),
+    var(--shadow);
 }
 
 .plate[data-detail='true'] .plate__status,
@@ -277,8 +272,8 @@ code,
 }
 
 .transport__status[data-live='true']::before {
-  background: var(--failed);
-  box-shadow: 0 0 0 4px rgba(255, 75, 62, 0.22);
+  background: var(--running);
+  box-shadow: 0 0 0 4px rgba(92, 179, 232, 0.22);
 }
 
 .chip {
@@ -318,7 +313,7 @@ code,
   font-size: 14px;
   font-stretch: 92%;
   font-weight: 600;
-  color: var(--yellow);
+  color: var(--accent);
 }
 
 /* --- Panels --- */
@@ -343,7 +338,7 @@ code,
 
 .panel[data-urgent='true'] {
   border-color: var(--waiting);
-  box-shadow: 0 14px 44px rgba(255, 159, 26, 0.26);
+  box-shadow: 0 14px 44px rgba(240, 160, 60, 0.2);
 }
 
 .panel__head {
@@ -406,10 +401,9 @@ code,
   white-space: nowrap;
 }
 
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.icon {
+  width: 12px;
+  height: 12px;
   flex: none;
 }
 
@@ -491,7 +485,7 @@ code,
 
 .goal__chief {
   padding-left: 12px;
-  border-left: 2px solid var(--yellow);
+  border-left: 2px solid var(--accent);
   font-size: 13px;
   color: var(--text-soft);
 }
@@ -534,8 +528,8 @@ code,
 
 .task {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
-  column-gap: 10px;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  column-gap: 8px;
   row-gap: 3px;
   align-items: center;
   width: 100%;
@@ -754,14 +748,16 @@ code,
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: var(--line-strong);
+  border: 1.5px solid var(--line-strong);
 }
 
+/* A step to come is a hollow square, a done step a filled square, and the current step a filled circle. */
 .steps li[data-state='done'] {
   color: var(--text-soft);
 }
 
 .steps li[data-state='done']::before {
+  border-color: var(--completed);
   background: var(--completed);
 }
 
@@ -770,7 +766,9 @@ code,
 }
 
 .steps li[data-state='current']::before {
-  background: #38b6ff;
+  border-color: var(--running);
+  border-radius: 50%;
+  background: var(--running);
 }
 
 .steps code {
@@ -795,7 +793,7 @@ code,
   display: block;
   height: 100%;
   border-radius: 3px;
-  background: var(--yellow);
+  background: var(--accent);
 }
 
 .budget__text {
@@ -827,7 +825,7 @@ code,
 }
 
 .goalbar__form:focus-within {
-  border-color: var(--yellow);
+  border-color: var(--accent);
 }
 
 .goalbar__form input {
@@ -955,17 +953,17 @@ code,
     padding: 0;
   }
 
-  .plate[data-detail='false'] .plate__led {
-    width: 10px;
-    height: 10px;
-  }
-
   .plate[data-detail='false'] .plate__name {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* A plate that makes room for another one slides instead of jumping. */
+  .plate {
+    transition: translate 0.18s ease-out;
+  }
+
   .transport__status[data-live='true']::before {
     animation: live 1.6s ease-in-out infinite;
   }
@@ -977,12 +975,12 @@ code,
 
 @keyframes live {
   50% {
-    box-shadow: 0 0 0 7px rgba(255, 75, 62, 0);
+    box-shadow: 0 0 0 7px rgba(92, 179, 232, 0);
   }
 }
 
 @keyframes urgent {
   50% {
-    box-shadow: 0 14px 44px rgba(255, 159, 26, 0.06);
+    box-shadow: 0 14px 44px rgba(240, 160, 60, 0.05);
   }
 }
