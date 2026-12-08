@@ -1,147 +1,218 @@
-# Crew
+<h1 align="center">Crew</h1>
 
-**Your Crew. Your AI Company.**
+<p align="center"><strong>Your Crew. Your AI Company.</strong></p>
 
-Crew gives you your own AI workforce.
-You describe a goal.
-A Chief of Staff plans the work, builds the bots it needs, delegates to them, supervises them and reports the outcome with evidence.
-Your Crew can also delegate work to other people's Crews, and accept work from them, over the open A2A protocol.
+<p align="center">
+  State a goal.
+  A Chief of Staff plans the work, builds the bots that do it, supervises them and reports back with evidence.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-2563eb"></a>
+  <a href="#status-and-roadmap"><img alt="Status: design stage" src="https://img.shields.io/badge/status-design%20stage-64748b"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/console-overview.jpg" alt="The Crew Console shows a Crew as a 3D office: the Chief of Staff, two Agent Bots, a Workflow Bot, the Crew Gateway and a paired Crew, with the goal, the task list, the approvals and the bots in panels around it" width="100%">
+</p>
+
+<p align="center"><sub>The Crew Console prototype, playing a scripted scenario on a simulated Crew.</sub></p>
+
+Crew is an open source project that gives one person their own AI workforce.
+You describe an outcome.
+A Chief of Staff, an LLM manager, turns it into tasks, creates the bots the plan needs, delegates to them and reviews what comes back.
+Your Crew can also hand work to another person's Crew, and accept work from it, over the open [A2A](https://github.com/a2aproject/A2A) protocol.
 
 > **Status: design stage.**
-> There is no product code in this repository yet.
-> The design, the plan and the decision records are written, and Phase 0 of the plan is next.
-
-## What Crew is
-
-Crew is goal-first, not workflow-first.
-You state an outcome, and Crew works out how to reach it.
-
-It has four parts:
-
-- **Chief of Staff.**
-  The one point of contact for the owner.
-  It turns a goal into tasks, creates and manages bots, delegates, reviews results and keeps the Crew's memory.
-  It never does the work itself and never approves anything on the owner's behalf.
-- **Bot Factory.**
-  The Chief creates two kinds of bots.
-  An **Agent Bot** is an LLM-driven agent that reasons, uses tools and makes decisions.
-  A **Workflow Bot** is a structured, repeatable workflow with triggers and conditions that runs without a model unless a step asks for one.
-  Every bot has its own identity, mission, tools, memory and permissions.
-- **Crew Runtime.**
-  Durable, event-driven execution.
-  Tasks, sessions and state are stored, so work survives crashes and restarts and can wait for a long time at no compute cost.
-  Hand-offs between tasks, bots and Crews are started by plain code the moment the previous step commits, so the system adds as little delay as it can.
-  Bots run on Claude Code and the Codex CLI inside sandboxes, signed in with the owner's own subscriptions, so no API key is needed.
-  Sensitive actions wait for the owner's approval, and usage has hard caps.
-- **Crew Network.**
-  Every owner has an independent Crew.
-  Two Crews pair explicitly, and then delegate tasks to each other over [A2A](https://github.com/a2aproject/A2A), with a grant on each side that limits what the other may ask for.
-  Memory and credentials never cross a Crew boundary.
+> The [design](docs/design.md), the [plan](docs/plan.md) and the [decision records](docs/decisions/README.md) are written.
+> The Console exists as a prototype on simulated data, and its code is in review in [pull request 2](https://github.com/Huy-Hieuu/crew/pull/2).
+> The runtime is not built yet.
+> Everything below describes the design, and the [roadmap](#status-and-roadmap) says which phase delivers each part.
 
 ## Who it is for
 
 A person with more goals than attention can already start many AI agents.
-What they cannot do is trust that the work is planned, supervised, recovered after a failure, kept inside the permissions they gave, and visible in one place.
-Crew is for that person, and for two such people who want their agents to hand work to each other in a way both sides control.
+The hard part is trusting them: that the work is planned and supervised, that it recovers after a failure, that it stays inside the permissions you gave, and that you can see all of it in one place.
+Crew is for that person.
+It is also for two such people who want their agents to hand work to each other in a way both sides control.
+
+## Features
+
+Every feature below is planned.
+The last column names the phase of the [plan](docs/plan.md) that delivers it.
+
+| Feature | What it means | Planned for |
+| --- | --- | --- |
+| Goal in, outcome out | You state a goal. The Chief of Staff plans the tasks, creates the bots, delegates and reports the outcome with links to the evidence. | Phase 3 |
+| Two kinds of bots | An Agent Bot reasons and uses tools. A Workflow Bot runs a fixed, repeatable definition and uses a model only when a step asks for one. | Phase 3 and Phase 5 |
+| Runs that survive | Tasks, sessions and events are stored, so work continues after a crash or a restart and can wait for a long time at no compute cost. | Phase 2 |
+| Approvals and hard caps | Sensitive actions wait for the owner. Every tool has a permission of allow, ask or deny, and every task has a token budget. | Phase 4 |
+| Secrets stay outside the bots | Bots run in sandboxes and reach tools only through a gateway that holds the credentials. | Phase 4 |
+| Crew to Crew | Two Crews pair once, then delegate tasks to each other over A2A 1.0, each side limited by a grant. | Phase 6 |
+| Your own subscriptions | Bots run on Claude Code and the Codex CLI, signed in with the owner's plan, so the Crew needs no API key. | Phase 1 and Phase 7 |
+| Latency first | Plain code starts the next step when the previous one commits, and every hop is measured. | Measured from Phase 1 |
+| One Console | Goals, tasks, bots, approvals, usage and the Crew network in one interface. | A part in every phase, complete in Phase 8 |
 
 ## Architecture
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#1f2937", "primaryTextColor": "#ffffff", "primaryBorderColor": "#64748b", "lineColor": "#8b98a9", "textColor": "#ffffff", "edgeLabelBackground": "#334155", "clusterBkg": "transparent", "clusterBorder": "#8b98a9", "titleColor": "#6e7781"}, "flowchart": {"nodeSpacing": 70, "rankSpacing": 28, "wrappingWidth": 320}}}%%
 flowchart TB
   owner(["Owner"])
-  peer(["Another owner's Crew"])
   subgraph crew["One Crew"]
-    console["Crew Console<br/>goals, approvals, tasks, cost"]
-    chief["Chief of Staff<br/>plans, creates bots, delegates"]
-    runtime["Crew Runtime<br/>tasks, events, supervision, recovery"]
-    subgraph sandboxes["Sandboxes"]
-      agentbots["Agent Bots"]
-      workflowbots["Workflow Bots"]
-    end
-    gateways["Tool Gateway and LLM Gateway<br/>permissions, approvals, credentials, budgets"]
-    crewgateway["Crew Gateway<br/>pairing and peer grants"]
+    console["Crew Console"]
+    runtime["Crew Runtime<br/>tasks, events, Supervisor"]
+    chief["Chief of Staff"]
+    bots["Agent Bots and Workflow Bots<br/>in sandboxes"]
+    crewgateway["Crew Gateway"]
+    gateways["Tool Gateway and LLM Gateway"]
   end
+  peer(["A paired Crew"])
   tools(["Tools over MCP"])
-  models(["Model providers"])
+  models(["Model vendors<br/>the owner's subscriptions"])
 
-  owner --> console --> chief
-  chief --> runtime
-  runtime --> agentbots
-  runtime --> workflowbots
-  agentbots --> gateways
-  workflowbots --> gateways
+  owner -->|"① goal"| console
+  console <-->|"② root task, ⑨ outcome"| runtime
+  runtime <-->|"③ wakes, ④ plans"| chief
+  runtime -->|"⑤ starts runs"| bots
+  runtime <-->|"⑧ delegation"| crewgateway
+  bots -->|"⑥ every call"| gateways
+  gateways -.->|"⑦ approval"| console
+  crewgateway <-->|"A2A"| peer
   gateways --> tools
   gateways --> models
-  runtime <--> crewgateway
-  crewgateway <-->|"A2A"| peer
+
+  classDef ext fill:#475569,stroke:#8b98a9,color:#ffffff
+  class owner,peer,tools,models ext
+  style crew fill:none,stroke:#8b98a9,stroke-width:1px,filter:none
 ```
 
-The full component diagram is in the [design](docs/design.md#4-architecture).
+1. The owner states a goal in the Crew Console.
+2. The goal becomes a root task, and one transaction appends its event.
+3. The Supervisor, which is plain code, wakes the Chief of Staff with the new events.
+4. The Chief creates the bots the plan needs and one task for each piece of work, with a contract and its dependencies.
+5. The runtime starts a run in a sandbox for every task that is ready.
+6. Every tool call and every model call leaves the sandbox through a gateway, which checks the permission and the budget.
+7. A call that needs the owner's consent becomes an approval, and the task waits until the owner answers.
+8. Work for another person's Crew goes through the Crew Gateway, over A2A.
+9. The runtime checks each result against the task's contract, and the Chief reports the outcome to the owner.
 
-## The design on one page
+The full component diagram, with all sixteen components, is in the [design](docs/design.md#4-architecture).
 
-Crew is a task system with an LLM manager on top.
-Every piece of work is a Task with an explicit contract.
-Every change is one database transaction that appends an Event and updates the Task.
-Plain code (the Supervisor) watches runs, timers, budgets and retries, and wakes the Chief of Staff only when a judgement is needed.
-The Chief plans, creates bots and delegates, but never does the work and never approves anything on the owner's behalf.
-Bots run in sandboxes and reach tools and models only through two gateways, which enforce permissions, approvals and budgets and keep tool secrets away from the bots.
-Models are used through the owner's own subscriptions: Crew runs Claude Code and the Codex CLI, signed in by the owner, and needs no API key.
-Crews talk to each other through one door only, the Crew Gateway, using the A2A protocol.
+## How it works
 
-| Major choice | Decision | Later, if needed |
+### The Chief of Staff
+
+The Chief is the owner's one point of contact.
+It plans, creates and manages bots, delegates, reviews results and keeps the Crew's memory.
+It never does the work itself, and it never approves anything on the owner's behalf.
+
+The Chief runs in short turns, and an event starts each one, such as a finished task or a message from the owner.
+Each turn builds its context from the database, and a turn that dies continues from its saved session.
+Between turns the Supervisor watches runs, timers, budgets and retries, and it wakes the Chief only when something needs judgement.
+
+### Agent Bots and Workflow Bots
+
+The Chief builds two kinds of bots, each with its own identity, mission, tools, memory and permissions.
+
+An Agent Bot is an LLM agent.
+It runs on Claude Code or the Codex CLI in headless mode inside a hardened container, with the CLI's built-in tools turned off.
+The only tools the model has are the ones the Tool Gateway offers it.
+
+A Workflow Bot is a small JSON definition with six step kinds: `tool`, `agent`, `branch`, `for_each`, `approval` and `wait`.
+Crew's own interpreter runs it, and a trigger starts it: a schedule, a webhook, an internal event or a manual start.
+Only an `agent` step uses a model.
+
+Both kinds share one task record, one lifecycle and one event log, so the Console and the recovery code treat them the same way.
+
+### Approvals, permissions and budgets
+
+The Tool Gateway answers every tool call with allow, ask or deny.
+An `ask` creates an approval and the task waits, without a running sandbox, until the owner decides.
+Tool credentials live in the gateway, so a bot that reads a hostile web page has no secret to leak.
+Every task has a token cap, and a task that reaches the limit of the owner's plan waits for the reset.
+
+### Crews over A2A
+
+<p align="center">
+  <img src="docs/assets/console-delegation.jpg" alt="The Crew Gateway is open and a guest bot in the paired Crew's office works on a delegated contract review, while the task list shows the task running over A2A" width="100%">
+</p>
+
+<p align="center"><sub>A delegated task in the Console prototype: the gate is open and a guest bot in the paired Crew works on it.</sub></p>
+
+Every owner has an independent Crew.
+Two Crews pair with a one-time invite and pin each other's public key.
+After that, either Chief can ask the other Crew for one of the services it offers, and a grant on each side limits what may be asked.
+The receiving Crew runs the request as a normal task under a guest profile that has no access to its memory.
+Memory and credentials never cross a Crew boundary.
+
+### Latency first
+
+A task takes the model's own time plus the time the system adds between steps.
+Keeping that second part small is the runtime's first priority.
+
+- A commit signals the next step directly.
+  The job table is polled only to catch what a crash left behind.
+- The Chief plans the tasks and their dependencies in one turn, and plain code starts each task when its dependencies are done.
+- A message from the owner wakes the Chief at once.
+- A sandbox lingers for a short time after a wait begins, so an approval that is answered quickly continues without a cold start.
+- A workflow runs its steps back to back.
+
+The design defines [six latency measures](docs/design.md#44-latency), from hand-off time to peer delay.
+Their targets are fixed from the first measurements, and after that a missed target fails a test.
+
+## Tech stack
+
+The choices below come from the [decision records](docs/decisions/README.md).
+Only the Console prototype has code so far.
+
+| Part | Choice | State |
 | --- | --- | --- |
-| Starting point | A new, small codebase that ports proven pieces from OpenMausBot (Apache-2.0) and copies patterns from Firstmate | Reconsider if ported code grows into most of the codebase |
-| Hosting shape | One Crew server that hosts one or many Crews, self-hosted for a single owner first | A dedicated stack per Crew for customers who require it |
-| Durable execution | Our own append-only event log, explicit state machines and a small job table in SQLite | Temporal for Workflow Bot execution, behind the same runner interface |
-| Storage | SQLite, one database file per Crew, with plain files for large content, so a local run needs no database service | Postgres behind the same storage interface |
-| Agent runtime | The vendors' own agent CLIs in headless mode (Claude Code, Codex CLI), with their built-in tools off, behind one small backend interface | More backends through the same interface |
-| Model payment | The owner's own subscriptions, through the vendors' own CLIs, with API keys only for small decision models | API keys held by the LLM Gateway, for a hosted service |
-| Sandbox | Hardened Docker container per run with a persistent volume per bot, and a separate workspace container for a bot's shell and files | gVisor runtime on the same containers, then microVMs for hosted multi-tenant use |
-| Workflow Bots | A small declarative JSON definition with six step kinds, validated by a schema and run by our interpreter | Code steps, a visual editor, the CNCF Serverless Workflow format |
-| Memory | Rows in SQLite, shown to bots as markdown, found by full-text search | Vector search in the same database file |
-| Crew-to-Crew protocol | A2A 1.0, one public agent per Crew (the Chief's public face), polling for results | Streaming, push notifications, public discovery |
-| Identity and trust | Explicit pairing with a one-time invite, pinned public keys, short-lived signed tokens, per-peer grants | Signed Agent Cards and a registry for an open network, then reputation and payments |
+| Language | TypeScript for the server, the Agent Runner and the Console | [Proposed](docs/decisions/0012-language.md) |
+| Storage | SQLite, one database file per Crew, with plain files for large content | [Accepted](docs/decisions/0014-storage.md) |
+| Durable execution | An append-only event log, explicit state machines and a small job table | [Accepted](docs/decisions/0003-durable-execution.md) |
+| Agent runtime | Claude Code and the Codex CLI in headless mode, behind one backend interface | [Accepted](docs/decisions/0004-agent-runtime.md) |
+| Model access | The owner's own subscriptions, with API keys only for small decision models | [Accepted](docs/decisions/0011-model-payment.md) |
+| Sandbox | A hardened Docker container per run, a volume per bot, and a separate workspace container | [Accepted](docs/decisions/0005-sandbox.md) |
+| Tools | [MCP](https://github.com/modelcontextprotocol/modelcontextprotocol) servers behind the Tool Gateway | [Design](docs/design.md) |
+| Crew to Crew | A2A 1.0, explicit pairing, pinned keys and short-lived signed tokens | [Accepted](docs/decisions/0008-crew-to-crew-protocol.md) |
+| Memory | Rows in SQLite, shown to bots as Markdown, found by full-text search | [Accepted](docs/decisions/0007-memory.md) |
+| Console | React, three.js through react-three-fiber, Zustand, Vite and Vitest | Prototype, in [pull request 2](https://github.com/Huy-Hieuu/crew/pull/2) |
 
-Four properties the design defends hardest:
+## Status and roadmap
 
-1. One record, one lifecycle and one wake path for all work, whether it comes from the owner, the Chief, a bot, a trigger or another Crew.
-2. Plain code owns the mechanics and the LLM owns the judgement.
-   Nothing that must happen depends on a model remembering to do it.
-3. Authority is explicit and enforced at two choke points (the Tool Gateway and the sandbox boundary), not by asking the model to behave.
-4. Work moves fast.
-   Plain code starts the next step the moment the previous one commits, with no model call, no poll and no cold start in between where one can be avoided.
+The plan is ordered by dependency and carries no dates.
+A phase is finished when its exit gate is met, and every acceptance criterion is an automated test.
+
+| Phase | Goal | State |
+| --- | --- | --- |
+| 0. Prove the risky assumptions | Three short trials test durability, the execution backends and A2A before anything is built on them. | Next |
+| 1. One task, end to end | One Agent Bot executes one task in a sandbox, watched live, and leaves a stored result. | Planned |
+| 2. Runs that survive | Losing a sandbox, the server process, or both loses no work and repeats no outward action. | Planned |
+| 3. The Chief plans and delegates | An owner states a goal, and the Chief creates bots and tasks, supervises them and reports the outcome. | Planned |
+| 4. Safe autonomy | Bots use real outside tools without holding a secret, sensitive actions wait for the owner, and usage has a hard cap. | Planned |
+| 5. Workflow Bots and triggers | The Chief can create a repeatable bot that runs without a model unless a step asks for one. | Planned |
+| 6. Crew Network | Two independent Crews pair and delegate tasks to each other. | Planned |
+| 7. A second execution backend | The Codex CLI joins Claude Code behind the same backend interface. | Planned |
+| 8. The complete MVP | One interface shows everything, and the whole scenario runs as one proven test. | Planned |
+
+Phases 5, 6 and 7 do not depend on each other.
+Three decisions are still proposed defaults that the project owner has to confirm before Phase 0: the [hosting shape](docs/decisions/0002-hosting-shape.md), the [language](docs/decisions/0012-language.md) and the [first goal domain](docs/decisions/0013-first-goal-domain.md).
 
 ## Product principles
 
-1. **Goal-first, not workflow-first.**
-   Owners describe outcomes, and Crew works out how to reach them.
-2. **Agents create agents.**
-   The Chief builds and organizes its own workforce.
-3. **Autonomous by default.**
-   Bots work without constant attention, within explicitly granted permissions.
-4. **Durable execution.**
-   Tasks survive crashes, restarts and long waits.
-5. **Collaborative by design.**
-   Bots collaborate within a Crew, and Crews collaborate across owners.
-6. **Secure ownership.**
-   Every Crew controls its own identity, memory, tools, credentials and permissions.
-7. **Extensible architecture.**
-   Several models, execution backends, tools and protocols are supported behind small interfaces.
+1. Owners describe outcomes, and Crew works out how to reach them.
+2. Agents create agents: the Chief builds and organizes its own workforce.
+3. Bots work without constant attention, within the permissions they were given.
+4. Tasks survive crashes, restarts and long waits.
+5. Bots collaborate within a Crew, and Crews collaborate across owners.
+6. Every Crew controls its own identity, memory, tools, credentials and permissions.
+7. Models, execution backends, tools and protocols sit behind small interfaces, so each can be replaced.
 
-## Project status
-
-Crew is at the design stage.
-Phase 0 of the plan is next: three short trials that test the riskiest assumptions of the design (durability, execution backends, the A2A protocol) before anything is built on them.
-
-The MVP is the smallest system that shows the whole vision: an owner creates a Crew, states a goal, the Chief creates bots that do the work under supervision, tasks recover from failures, two independent Crews delegate to each other, and one interface shows all of it.
-
-Three decisions are still proposed defaults that the project owner has to confirm: the hosting shape, the language and the first goal domain.
-
-## Documents
+## Documentation
 
 - [Design](docs/design.md): components, data model, contracts, flows, failure modes, security, observability and cost.
-- [Plan](docs/plan.md): Phases 0 to 8 and beyond the MVP, each with scope, acceptance criteria, risks and an exit gate.
+- [Plan](docs/plan.md): Phases 0 to 8 and what comes after the MVP, each with scope, acceptance criteria, risks and an exit gate.
 - [Decision records](docs/decisions/README.md): one record per major choice, with the options that were weighed.
 - [Contributing](CONTRIBUTING.md): how the plan and the decision records work.
 
