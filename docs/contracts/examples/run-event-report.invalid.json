@@ -1,0 +1,23 @@
+{
+  "incarnation": "inc_fixture",
+  "events": [
+    {
+      "local_seq": 0,
+      "event": {
+        "type": "usage",
+        "turn_id": "turn_demo",
+        "tokens": 30,
+        "models": [
+          {
+            "model": "fixture-model",
+            "input_tokens": 16,
+            "output_tokens": 6,
+            "cache_read_tokens": 8,
+            "cache_write_tokens": 0
+          }
+        ],
+        "cost": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,422 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["incarnation", "events"],
+  "properties": {
+    "incarnation": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["local_seq", "event"],
+        "properties": {
+          "local_seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "event": {
+            "$ref": "#/$defs/run_event"
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crew.invalid/contracts/run-event-report.schema.json",
+  "title": "Draft Agent Runner report (not an Event envelope)",
+  "$defs": {
+    "run_event": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "session_ref"],
+          "properties": {
+            "type": {
+              "const": "started"
+            },
+            "session_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["backend", "bot_id", "volume_ref", "session_id", "session_path"],
+              "properties": {
+                "backend": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+                },
+                "volume_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "session_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "session_path": {
+                  "type": "string",
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "text"],
+          "properties": {
+            "type": {
+              "const": "output"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "call_id", "tool", "outward"],
+          "properties": {
+            "type": {
+              "const": "tool_call"
+            },
+            "call_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            "tool": {
+              "type": "string",
+              "minLength": 1
+            },
+            "outward": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "call_id", "ok"],
+          "properties": {
+            "type": {
+              "const": "tool_result"
+            },
+            "call_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            "ok": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "action"],
+          "properties": {
+            "type": {
+              "const": "approval_request"
+            },
+            "action": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["call_id", "tool", "outward"],
+              "properties": {
+                "call_id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+                },
+                "tool": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "outward": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "turn_id", "tokens", "models", "cost"],
+          "properties": {
+            "type": {
+              "const": "usage"
+            },
+            "turn_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "models": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["model", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input_tokens": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "output_tokens": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "cache_read_tokens": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "cache_write_tokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "cost": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "turn_id"],
+          "properties": {
+            "type": {
+              "const": "turn_ended"
+            },
+            "turn_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "result"],
+          "properties": {
+            "type": {
+              "const": "completed"
+            },
+            "result": {
+              "$ref": "task.schema.json#/$defs/result"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "error_class", "retry_at"],
+          "properties": {
+            "type": {
+              "const": "failed"
+            },
+            "error_class": {
+              "enum": [
+                "plan_limit",
+                "login_expired",
+                "provider_error",
+                "rate_limit",
+                "malformed_request",
+                "interrupted",
+                "process_lost",
+                "permission_denied",
+                "budget_exceeded",
+                "checks_failed",
+                "unsupported_capability",
+                "protocol_error",
+                "unknown"
+              ]
+            },
+            "retry_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "usage_totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tokens", "models", "cost"],
+      "properties": {
+        "tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["model", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"],
+            "properties": {
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "input_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "output_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cache_read_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cache_write_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "cost": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "model_usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_read_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_write_tokens": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "session_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["backend", "bot_id", "volume_ref", "session_id", "session_path"],
+      "properties": {
+        "backend": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bot_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "volume_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "session_path": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+        }
+      }
+    },
+    "error_class": {
+      "enum": [
+        "plan_limit",
+        "login_expired",
+        "provider_error",
+        "rate_limit",
+        "malformed_request",
+        "interrupted",
+        "process_lost",
+        "permission_denied",
+        "budget_exceeded",
+        "checks_failed",
+        "unsupported_capability",
+        "protocol_error",
+        "unknown"
+      ]
+    }
+  }
+}

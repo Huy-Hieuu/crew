@@ -1,0 +1,354 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "crew_id",
+    "root_id",
+    "parent_id",
+    "origin",
+    "assignee_bot_id",
+    "title",
+    "intent",
+    "spec",
+    "inputs",
+    "done_when",
+    "authority",
+    "depends_on",
+    "idempotency_key",
+    "state",
+    "waiting_on",
+    "outcome",
+    "result"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "crew_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "root_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "parent_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref"],
+      "properties": {
+        "kind": {
+          "enum": ["owner", "chief", "bot", "trigger", "peer"]
+        },
+        "ref": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      }
+    },
+    "assignee_bot_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "intent": {
+      "type": "string",
+      "minLength": 1
+    },
+    "spec": {
+      "type": "string",
+      "minLength": 1
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["artifact_id"],
+        "properties": {
+          "artifact_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+          }
+        }
+      }
+    },
+    "done_when": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check", "name"],
+            "properties": {
+              "check": {
+                "const": "artifact_exists"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check", "artifact_id", "schema_artifact_id"],
+            "properties": {
+              "check": {
+                "const": "schema_validates"
+              },
+              "artifact_id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+              },
+              "schema_artifact_id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check", "argv"],
+            "properties": {
+              "check": {
+                "const": "command_exits_zero"
+              },
+              "argv": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check", "text"],
+            "properties": {
+              "check": {
+                "const": "statement"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        ]
+      }
+    },
+    "authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tools", "token_cap", "may_delegate"],
+      "properties": {
+        "tools": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "token_cap": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "may_delegate": {
+          "type": "boolean"
+        }
+      }
+    },
+    "depends_on": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+      }
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "state": {
+      "enum": ["queued", "running", "waiting", "completed", "failed", "canceled", "rejected"]
+    },
+    "waiting_on": {
+      "anyOf": [
+        {
+          "enum": ["owner_approval", "owner_input", "requester_input", "subtasks", "peer", "budget", "quota", "timer"]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "enum": ["stalled", "interrupted", "budget", "provider_error", "denied", "expired", "checks_failed"]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/result"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "waiting"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "waiting_on": {
+            "enum": ["owner_approval", "owner_input", "requester_input", "subtasks", "peer", "budget", "quota", "timer"]
+          }
+        },
+        "type": "object"
+      },
+      "else": {
+        "properties": {
+          "waiting_on": {
+            "type": "null"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "failed"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "outcome": {
+            "enum": ["stalled", "interrupted", "budget", "provider_error", "denied", "expired", "checks_failed"]
+          }
+        },
+        "type": "object"
+      },
+      "else": {
+        "properties": {
+          "outcome": {
+            "type": "null"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "completed"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/result"
+          }
+        },
+        "type": "object"
+      },
+      "else": {
+        "properties": {
+          "result": {
+            "type": "null"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crew.invalid/contracts/task.schema.json",
+  "title": "Draft Task contract",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "artifact_ids"],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+          }
+        }
+      }
+    },
+    "waiting_on": {
+      "enum": ["owner_approval", "owner_input", "requester_input", "subtasks", "peer", "budget", "quota", "timer"]
+    },
+    "outcome": {
+      "enum": ["stalled", "interrupted", "budget", "provider_error", "denied", "expired", "checks_failed"]
+    },
+    "state": {
+      "enum": ["queued", "running", "waiting", "completed", "failed", "canceled", "rejected"]
+    }
+  }
+}
