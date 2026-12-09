@@ -1,0 +1,13 @@
+{
+  "name": "@crew/agent-runner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "image:build": "docker build --tag crew/agent-runner:dev --file Dockerfile ../.."
+  },
+  "dependencies": {
+    "@crew/backend-claude-code": "*",
+    "@crew/contracts": "*"
+  }
+}

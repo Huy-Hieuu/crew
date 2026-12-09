@@ -1,0 +1,14 @@
+# Build context of apps/agent-runner/Dockerfile: only the runner and the packages it imports, without tests.
+*
+!package.json
+!package-lock.json
+!apps/agent-runner/package.json
+!apps/agent-runner/src
+!packages/contracts/package.json
+!packages/contracts/src
+!packages/contracts/schemas
+!packages/backend-claude-code/package.json
+!packages/backend-claude-code/src
+**/node_modules
+**/*.test.ts
+apps/agent-runner/src/test-support
