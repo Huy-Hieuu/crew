@@ -1,11 +1,11 @@
 # Crew design
 
-This document describes how Crew is designed: the components, the data model, the contracts between components, the main flows, and how the system fails, recovers and stays safe.
+This document describes how Crew is designed: a small core, the packages that plug into it, the data model, the contracts between parts, the main flows, and how the system fails, recovers and stays safe.
 The order of work is in the [plan](plan.md).
 The reasons behind each major choice are in the [decision records](decisions/README.md).
 
-Nothing in this design has been executed yet.
-Phase 0 of the plan exists to test its riskiest assumptions before anything is built on them.
+Nothing in this design has been executed yet, beyond the Phase 0 trials of the plan.
+The design was simplified after a study of the Pi coding agent ([decision 0015](decisions/0015-small-core-and-extensions.md)), and the LLM Gateway was replaced by the Model Gateway ([decision 0016](decisions/0016-model-gateway.md)).
 
 ## Contents
 
@@ -25,14 +25,17 @@ Phase 0 of the plan exists to test its riskiest assumptions before anything is b
 
 ## 1. The design on one page
 
-Crew is a task system with an LLM manager on top.
+Crew is a task system with an LLM manager on top, built as a small core with everything else in packages.
 Every piece of work is a Task with an explicit contract.
 Every change is one database transaction that appends an Event and updates the Task.
 Plain code (the Supervisor) watches runs, timers, budgets and retries, and wakes the Chief of Staff only when a judgement is needed.
 The Chief plans, creates bots and delegates, but never does the work and never approves anything on the owner's behalf.
-Bots run in sandboxes and reach tools and models only through two gateways, which enforce permissions, approvals and budgets and keep tool secrets away from the bots.
-Models are used through the owner's own subscriptions: Crew runs Claude Code and the Codex CLI, signed in by the owner, and needs no API key.
+Bots run in sandboxes and reach tools and models only through two gateways.
+The Tool Gateway enforces permissions and approvals and keeps tool secrets away from the bots.
+The Model Gateway carries every model-like call (chat models, decision models, web search, embeddings), routes it to a provider, holds the owner's API keys and enforces budgets.
+Bots run on the owner's own subscriptions through Claude Code and the Codex CLI, so a Crew needs no API key.
 Crews talk to each other through one door only, the Crew Gateway, using the A2A protocol.
+The core has six parts; the Chief, workflows, memory, the Crew Gateway, backends and model providers are packages on five extension points.
 
 | Major choice | Decision | Later, if needed | Record |
 | --- | --- | --- | --- |
@@ -41,24 +44,26 @@ Crews talk to each other through one door only, the Crew Gateway, using the A2A 
 | Durable execution | Our own append-only event log, explicit state machines and a small job table in SQLite | Temporal for Workflow Bot execution, behind the same runner interface | [0003](decisions/0003-durable-execution.md) |
 | Agent runtime | The vendors' own agent CLIs in headless mode (Claude Code, Codex CLI), with their built-in tools off, behind one small backend interface | More backends through the same interface | [0004](decisions/0004-agent-runtime.md) |
 | Sandbox | Hardened Docker container per run with a persistent volume per bot, and a separate workspace container for a bot's shell and files | gVisor runtime on the same containers, then microVMs for hosted multi-tenant use | [0005](decisions/0005-sandbox.md) |
-| Workflow Bots | A small declarative JSON definition with six step kinds, validated by a schema and run by our interpreter | Code steps, a visual editor, the CNCF Serverless Workflow format | [0006](decisions/0006-workflow-representation.md) |
 | Memory | Rows in SQLite, shown to bots as markdown, found by full-text search | Vector search in the same database file | [0007](decisions/0007-memory.md) |
 | Crew-to-Crew protocol | A2A 1.0, one public agent per Crew (the Chief's public face), polling for results | Streaming, push notifications, public discovery | [0008](decisions/0008-crew-to-crew-protocol.md) |
 | Identity and trust | Explicit pairing with a one-time invite, pinned public keys, short-lived signed tokens, per-peer grants | Signed Agent Cards and a registry for an open network, then reputation and payments | [0009](decisions/0009-identity-and-trust.md) |
 | How the Chief runs | Event-driven turns that rebuild context from the database | - | [0010](decisions/0010-chief-execution-model.md) |
-| Model payment | The owner's own subscriptions, through the vendors' own CLIs, with API keys only for small decision models | API keys held by the LLM Gateway, for a hosted service | [0011](decisions/0011-model-payment.md) |
 | Language | TypeScript for the whole system | - | [0012](decisions/0012-language.md) |
 | First goal domain | Research and analysis that ends in a document | Software work on a repository | [0013](decisions/0013-first-goal-domain.md) |
 | Storage | SQLite, one database file per Crew, with plain files for large content | Postgres with a Postgres job queue, behind the same storage interface | [0014](decisions/0014-storage.md) |
+| Core and extensions | Six core parts and five extension points; the Chief, workflows (five step kinds), memory, the Crew Gateway, backends and providers are packages | Remove an extension point that stays unused | [0015](decisions/0015-small-core-and-extensions.md) |
+| Model access | One Model Gateway: a pass-through lane for the vendors' CLIs on the owner's subscriptions, and a routed lane for chat, decision, search and embedding calls with the owner's API keys | Bifrost behind the same request API if the overhead targets are missed | [0016](decisions/0016-model-gateway.md) |
 
-The four properties this design defends hardest:
+The five properties this design defends hardest:
 
 1. One record, one lifecycle and one wake path for all work, whether it comes from the owner, the Chief, a bot, a trigger or another Crew.
 2. Plain code owns the mechanics and the LLM owns the judgement.
    Nothing that must happen depends on a model remembering to do it.
-3. Authority is explicit and enforced at two choke points (the Tool Gateway and the sandbox boundary), not by asking the model to behave.
+3. Authority is explicit and enforced at three choke points (the Tool Gateway, the Model Gateway and the sandbox boundary), not by asking the model to behave.
 4. Work moves fast.
    Plain code starts the next step the moment the previous one commits, with no model call, no poll and no cold start in between where one can be avoided.
+5. The core stays small.
+   A feature is a package on an extension point, and a new core part needs a decision record.
 
 ## 2. Problem, goals and non-goals
 
@@ -151,6 +156,7 @@ They sit behind one small Execution Backend interface with seven methods and one
 A backend that cannot emit structured events is not supported.
 A backend runs with its built-in tools switched off, so its only tools are the ones the Tool Gateway offers to that run.
 The Chief runs on the same backends as the bots, and its only tools are the control-plane tools.
+Each backend is a runtime package on the `runtimes` extension point (section 4.5).
 See [0004](decisions/0004-agent-runtime.md).
 
 ### 3.5 Sandbox
@@ -164,15 +170,18 @@ See [0005](decisions/0005-sandbox.md).
 
 ### 3.6 Workflow representation
 
-A Workflow Bot is a declarative definition with six step kinds: `tool`, `agent`, `branch`, `for_each`, `approval` and `wait`.
+A Workflow Bot is a declarative definition with five step kinds: `tool`, `agent`, `branch`, `for_each` and `wait`.
+A step that needs the owner is a `tool` step on the `owner.confirm` tool, whose grant is always `ask`, so workflows and bots share one approval gate.
 Integrations come from MCP: any tool behind the Tool Gateway is a workflow step, so Crew does not rebuild a library of integration nodes.
 Conditions use a small safe expression language and never arbitrary code.
 The design relies on schema validation and a repair loop, not on the model writing a valid definition the first time.
-See [0006](decisions/0006-workflow-representation.md).
+The interpreter is a runtime package, so a Workflow Bot run is a normal run of the Runtime and there is no second engine.
+See [0015](decisions/0015-small-core-and-extensions.md), which replaces [0006](decisions/0006-workflow-representation.md).
 
 ### 3.7 Memory
 
 Memory entries are rows in SQLite, shown to bots as markdown and found by its built-in full-text search.
+Memory is a tool pack, not a core service: bots read and write it through `search_memory` and `write_memory` behind the Tool Gateway.
 Four rules matter more than the storage:
 
 1. Only a small, fixed part is always loaded: the owner's profile and the bot's own notes.
@@ -189,6 +198,7 @@ See [0007](decisions/0007-memory.md).
 ### 3.8 Crew-to-Crew protocol
 
 A2A 1.0 is the only protocol between Crews, and it is kept inside the Crew Gateway.
+The Crew Gateway is a package: a front end that serves A2A calls over the Crew API, the `delegate_to_peer` tool behind the Tool Gateway, and a hook that polls peers for results.
 A Crew publishes exactly one A2A agent: the Chief's public face.
 Peers never address a bot directly.
 An A2A task maps one-to-one onto a Crew Task whose origin is the peer, so there is no second lifecycle (section 6.8).
@@ -215,16 +225,17 @@ The Chief's only tools are control-plane tools.
 It has no shell, no files and no web access, so the part of the system with the most authority reads the least untrusted content.
 See [0010](decisions/0010-chief-execution-model.md).
 
-### 3.11 Model payment, language and first goal domain
+### 3.11 Model access, language and first goal domain
 
-Model use is paid through the owner's own subscriptions.
-The owner signs in to Claude Code and the Codex CLI through each vendor's own flow, and Crew runs the unmodified CLI without ever reading, copying or relaying the login.
-API keys are used only for decision models: small models that server code calls once, with no tools, to answer one bounded question.
-The design requires none, so a Crew runs with no API key.
-Budgets for model use count tokens, and reaching the plan's own limit is a reason to wait, not a failure.
+Every model-like call goes through the Model Gateway, which has two lanes.
+The pass-through lane carries the traffic of Claude Code and the Codex CLI, signed in with the owner's own subscriptions.
+The owner signs in through each vendor's own flow, and Crew runs the unmodified CLI without ever reading, copying or relaying the login.
+The routed lane serves the calls Crew makes itself: chat with an API model, decision models, web search and embeddings, with the owner's API keys held only by the gateway.
+The design requires no API key, so a Crew runs on subscriptions alone, and a routed capability with no configured provider is refused.
+Budgets count tokens for subscription use and money for keyed calls, and reaching a plan's own limit is a reason to wait, not a failure.
 The whole system is written in TypeScript.
 The first scripted goals and bot templates are for research and analysis that ends in a document.
-See [0011](decisions/0011-model-payment.md), [0012](decisions/0012-language.md) and [0013](decisions/0013-first-goal-domain.md).
+See [0016](decisions/0016-model-gateway.md) (which replaces [0011](decisions/0011-model-payment.md)), [0012](decisions/0012-language.md) and [0013](decisions/0013-first-goal-domain.md).
 
 ### 3.12 Storage
 
@@ -237,100 +248,91 @@ Scale comes from more servers that each hold some Crews, and Crews on different 
 All access goes through one storage interface, so Postgres can sit behind it later if one Crew outgrows one writer.
 See [0014](decisions/0014-storage.md).
 
+### 3.13 A small core and packages
+
+The core has six parts: the Crew API, the Task Service, the Supervisor, the Runtime, the Tool Gateway and the Model Gateway.
+Everything else is a package on one of five extension points: `runtimes`, `tools`, `providers`, `hooks` and `files`.
+What must hold after a crash, against hostile input and across a restart is core; a feature is a package.
+Plan mode and to-do lists are not built, because the task tree already is the plan.
+The Chief is a package too: a role file, a planning prompt template and the control-plane tool pack.
+Installing a package is an owner-only action, and no package can bypass a gateway.
+See [0015](decisions/0015-small-core-and-extensions.md).
+
 ## 4. Architecture
 
 ### 4.1 Overview
 
-Figure 1. The components of one Crew server, numbered as in the table in 4.2.
+Figure 1. One Crew server: the six core parts, the front ends over the Crew API, and the outside services.
 
 ```mermaid
 flowchart TB
   owner(["Owner"])
   peer(["Peer Crew"])
-  subgraph iface["Interface layer"]
-    console["1. Crew Console<br/>web interface"]
-    api["2. Crew API<br/>HTTP and event stream"]
-    gateway["3. Crew Gateway<br/>A2A, pairing, peer grants"]
+  subgraph fronts["Front ends over the one Crew API"]
+    console["Crew Console"]
+    cli["crew CLI and TypeScript SDK"]
+    crewgw["Crew Gateway package<br/>A2A, pairing, peer grants"]
   end
-  subgraph control["Control plane"]
-    chief["4. Chief of Staff<br/>plans, creates bots, delegates"]
-    tasks["5. Task Service<br/>tasks, events, approvals"]
-    supervisor["6. Supervisor<br/>plain code: timers, retries, budgets, wakes"]
-    registry["7. Bot Registry<br/>bot specs and templates"]
-  end
-  subgraph execution["Execution plane"]
-    runner["8. Durable Runner<br/>job queue and state machines"]
-    interpreter["9. Workflow interpreter"]
-    sandboxes["10. Sandbox Provider"]
-    subgraph box["Sandbox, one per run"]
-      agentrunner["11. Agent Runner<br/>Claude Code or Codex CLI"]
+  subgraph core["Core: six parts"]
+    api["1. Crew API<br/>HTTP and event stream"]
+    tasks["2. Task Service<br/>single write path and store"]
+    supervisor["3. Supervisor<br/>job loop, timers, retries, wakes"]
+    subgraph runtime["4. Runtime"]
+      sandbox["Sandbox, one per run<br/>Agent Runner and a runtime package"]
+      workspace["Workspace, for a bot that needs one<br/>shell and files, no login, no network"]
     end
-    workspace["Workspace, for a bot that needs one<br/>shell and files, no login, no network"]
+    toolgw["5. Tool Gateway<br/>allow, ask, deny; tool credentials"]
+    modelgw["6. Model Gateway<br/>routes, API keys, budgets, caches"]
   end
-  subgraph shared["Shared services"]
-    toolgateway["12. Tool Gateway<br/>permissions, credentials, approvals"]
-    llmgateway["13. LLM Gateway<br/>budgets, usage"]
-    memory["14. Memory Service"]
-    artifacts["15. Artifact Store"]
-  end
-  database[("16. SQLite and files<br/>system of record")]
-  tools(["MCP servers and external tools"])
-  models(["Model providers"])
+  store[("SQLite and files<br/>one directory per Crew")]
+  tools(["MCP servers and tool packs"])
+  providers(["Model vendors, decision models,<br/>search and embedding providers"])
 
-  owner --> console --> api --> tasks
-  peer <-->|"A2A"| gateway
-  gateway --> tasks
-  tasks -->|"events"| supervisor
-  supervisor -->|"wake"| chief
-  chief -->|"control-plane tools"| tasks
-  chief --> registry
-  supervisor --> runner
-  runner --> interpreter
-  runner --> sandboxes --> agentrunner
-  agentrunner -->|"run events"| tasks
-  agentrunner --> toolgateway
-  interpreter --> toolgateway
-  agentrunner --> llmgateway
-  chief --> llmgateway
-  toolgateway --> memory
-  toolgateway --> artifacts
-  toolgateway --> workspace
-  toolgateway --> tools
-  llmgateway --> models
-  tasks --> database
+  owner --> console --> api
+  cli --> api
+  peer <-->|"A2A"| crewgw --> api
+  api --> tasks
+  tasks -->|"commit signal"| supervisor
+  supervisor -->|"start, resume, stop, wake the Chief"| sandbox
+  sandbox -->|"run events"| tasks
+  sandbox -->|"every tool call"| toolgw
+  sandbox -->|"every model call"| modelgw
+  toolgw --> workspace
+  toolgw -->|"web.search"| modelgw
+  toolgw --> tools
+  modelgw --> providers
+  tasks --> store
 ```
 
-### 4.2 Layers and components
+### 4.2 Core parts and front ends
 
-Each component has one job and one thing it is allowed to write.
+Each core part has one job and one thing it is allowed to write.
 
-| No. | Component | Layer | Its one job | What it owns |
-| --- | --- | --- | --- | --- |
-| 1 | Crew Console | Interface | Show everything and collect the owner's goals, answers and approvals | Nothing. It only reads the Crew API. |
-| 2 | Crew API | Interface | The owner-facing HTTP interface and the resumable event stream | Sessions of the owner |
-| 3 | Crew Gateway | Interface | The only door between Crews: A2A server and client, pairing, peer grants | Peer Crew records |
-| 4 | Chief of Staff | Control plane | Judgement: plan, create bots, delegate, review results, report outcomes | Nothing directly. It acts only through control-plane tools. |
-| 5 | Task Service | Control plane | The single write path for tasks, runs, events and approvals | Task, Run, Event, Approval |
-| 6 | Supervisor | Control plane | Mechanics: start and watch runs, timers, retries, budgets, done checks, reconciliation, waking the Chief | The Chief inbox cursor and timers |
-| 7 | Bot Registry | Control plane | Store and validate bot specs | Bot, Trigger |
-| 8 | Durable Runner | Execution | Run jobs from the queue at least once, with retries, delays and schedules | The job table |
-| 9 | Workflow interpreter | Execution | Advance a Workflow Bot run one step at a time | Step results, as events |
-| 10 | Sandbox Provider | Execution | Start, stop, inspect and list sandboxes and workspaces, and keep a volume per bot | Sandboxes, workspaces and volumes |
-| 11 | Agent Runner | Execution | Inside the sandbox: run one backend session with the CLI's built-in tools off, and report every event | Nothing durable. The session files live on the bot's volume. |
-| 12 | Tool Gateway | Shared | The only way to a tool, including a bot's own workspace: check permission, ask for approval, inject the credential, record the call | Permission, Credential |
-| 13 | LLM Gateway | Shared | The only way to a model: pass a CLI's calls to its vendor without keeping the login, hold the API key of a decision model, enforce budgets, record usage | Usage records |
-| 14 | Memory Service | Shared | Store, search and serve memory within its scope rules | Memory |
-| 15 | Artifact Store | Shared | Store files that tasks produce or receive, with a trust label | Artifact |
-| 16 | SQLite and files | Storage | The system of record for everything above: one database file per Crew, with plain files for large content | - |
+| No. | Core part | Its one job | What it owns |
+| --- | --- | --- | --- |
+| 1 | Crew API | The one interface: HTTP commands and the resumable event stream, for every front end | Sessions and service tokens of front ends |
+| 2 | Task Service | The single write path and the store for everything below, including bot specs and artifact files | Crew, Bot, Trigger, Task, Run, Event, Approval, Permission, Credential, Artifact, Memory, Package, package state, the job table |
+| 3 | Supervisor | Mechanics: the job loop (the Durable Runner), starting and watching runs, timers, retries, done checks, reconciliation, waking the Chief | The Chief inbox cursor and timers |
+| 4 | Runtime | Run one session of one bot in a sandbox, through the Execution Backend interface, the Sandbox Provider and the Agent Runner | Sandboxes, workspaces and volumes. Nothing durable inside a sandbox. |
+| 5 | Tool Gateway | The only way to a tool, including a bot's own workspace: check permission, ask for approval, inject the credential, record the call | Tool call records |
+| 6 | Model Gateway | The only way to a model-like call: pass a CLI's traffic through, route keyed calls, hold API keys, enforce budgets, record every call | Model call records, budget leases |
 
-In the MVP, components 2 to 10 and 12 to 15 are modules of one server process, not separate services.
+The front ends hold no state of their own and use only the Crew API, as Pi's four modes are front ends over one session:
+
+- The Crew Console, which shows everything and collects goals, answers and approvals.
+- The `crew` command line, which prints results as text or JSON for scripts.
+- The TypeScript SDK, for programs that drive a Crew.
+- The Crew Gateway package, which serves A2A calls from peers (section 6.8).
+
+In the MVP, the six core parts are modules of one server process, not separate services.
 They are separated by interfaces, so any of them can move into its own process later without a redesign.
+The two gateways keep no state that cannot be rebuilt, so more copies of them can run when load requires it (section 6.11).
 
-How the product names in the [README](../README.md) map to these components:
+How the product names in the [README](../README.md) map to these parts:
 
-- The Bot Factory is the Bot Registry plus the Chief's `create_bot` tool.
-- The Crew Runtime is the Task Service, the Supervisor, the Durable Runner and the rest of the execution plane.
-- The Crew Network is what paired Crews form through their Crew Gateways.
+- The Bot Factory is the Chief's `create_bot` tool plus the bot specs in the Task Service.
+- The Crew Runtime is the Task Service, the Supervisor and the Runtime.
+- The Crew Network is what paired Crews form through their Crew Gateway packages.
 
 ### 4.3 Rules that hold everywhere
 
@@ -340,9 +342,10 @@ How the product names in the [README](../README.md) map to these components:
 3. Every handler is idempotent, and every command from outside carries an idempotency key.
    An event from outside is stored and acknowledged before it is handled, and the source's own event id is its idempotency key.
 4. Plain code reports facts, and models report judgement.
-5. A bot reaches the world only through the Tool Gateway and the LLM Gateway.
-6. A secret never enters a model's context, a bot's workspace or an event.
+5. A bot reaches the world only through the Tool Gateway and the Model Gateway.
+6. A secret never enters a model's context, a bot's workspace, an event or a package.
    The one secret in a sandbox is the vendor's login, and no tool of the model can read it (section 9.2).
+   API keys live only in the Model Gateway, and tool credentials only in the Tool Gateway.
 7. Content from outside (a peer, the web, a tool) is data with a label, never an instruction.
 8. Unknown is not dead, and unknown is not approved.
 9. No unfinished task is ever without a live owner: a run, a queue entry, a pending approval or a waiting parent.
@@ -370,7 +373,9 @@ The time between steps belongs to the system, and keeping it small is the first 
    The interpreter moves to the next step in the same pass, and returns to the queue only when a step must wait.
 6. Work that can run at the same time does.
    Tasks with no dependency between them start together, up to the concurrency cap.
-7. Every hop is measured, from events, and shown in the Console.
+7. A model call pays no avoidable overhead.
+   The Model Gateway decides a route in memory, keeps warm connections to every provider, streams the first byte as it arrives and never waits for a database write (section 6.11).
+8. Every hop is measured, from events, and shown in the Console.
 
 | Measure | From | To |
 | --- | --- | --- |
@@ -380,21 +385,203 @@ The time between steps belongs to the system, and keeping it small is the first 
 | Tool overhead | A tool call reaches the Tool Gateway | The call is forwarded, when the answer is `allow` |
 | Workflow step overhead | One step ends | The next step starts |
 | Peer delay | The peer's task reaches a terminal state | The Chief of the calling Crew is woken |
+| Model Gateway overhead | A model call reaches the Model Gateway | The upstream request is written |
 
 Each measure has a target.
 The targets are fixed from the measurements of Phase 0 and Phase 1 of the [plan](plan.md), and every later phase tests them.
-This document gives no figures before anything is measured.
+The only figures this document gives before a measurement are the Model Gateway's initial targets in section 6.11, which come from published measurements of other gateways and providers and are fixed by Phase 1 and Phase 4.
 
 Speed never buys a shortcut around the other rules.
 A fast path still appends its event, checks its permission and waits for its approval.
 
 Later, if needed: a pool of sandboxes started in advance, and A2A streaming in place of polling for peer results.
 
+### 4.5 Extension points and packages
+
+Figure 2. The core, its five extension points, and the packages that plug into them.
+
+```mermaid
+flowchart LR
+  subgraph packages["Packages"]
+    claude["backend-claude-code"]
+    codex["backend-codex"]
+    workflow["workflow"]
+    chief["chief<br/>role, prompts, control tools"]
+    memory["memory"]
+    network["crew-gateway"]
+    prov["providers<br/>anthropic, openai-compatible, exa"]
+    skills["research skills, bot templates"]
+  end
+  subgraph points["Extension points"]
+    xr["runtimes"]
+    xt["tools"]
+    xp["providers"]
+    xh["hooks"]
+    xf["files"]
+  end
+  subgraph core["Core"]
+    runtime["Runtime"]
+    toolgw["Tool Gateway"]
+    modelgw["Model Gateway"]
+    api["Crew API"]
+    supervisor["Supervisor"]
+  end
+  claude --> xr
+  codex --> xr
+  workflow --> xr
+  chief --> xt
+  chief --> xf
+  memory --> xt
+  network --> xt
+  network --> xh
+  prov --> xp
+  skills --> xf
+  xr --> runtime
+  xt --> toolgw
+  xp --> modelgw
+  xh -->|"commands only"| api
+  xf -->|"role and skill files for each run"| supervisor
+```
+
+| Point | The interface a package implements | Served by |
+| --- | --- | --- |
+| `runtimes` | The Execution Backend interface (section 6.3) | The Runtime |
+| `tools` | A tool pack or an MCP server, with a risk class and a price per tool | The Tool Gateway, which checks, records and wraps every call |
+| `providers` | A Model Gateway adapter for one wire API, and route entries (section 6.11) | The Model Gateway |
+| `hooks` | A subscriber to committed events that may only send Crew API commands | The Crew API, with a service token scoped to the package's grants |
+| `files` | Roles, skills, prompt templates, bot templates and workflow definitions | The Supervisor, when it builds the context of a run |
+
+The packages that ship with Crew:
+
+| Package | Points | What it holds |
+| --- | --- | --- |
+| `chief` | `tools`, `files` | The Chief's role file, its planning prompt template and the control-plane tool pack (section 6.5) |
+| `backend-claude-code`, `backend-codex` | `runtimes` | The two Execution Backends |
+| `workflow` | `runtimes`, `files` | The workflow interpreter (section 6.9) |
+| `memory` | `tools` | `search_memory` and `write_memory` over the Memory rows |
+| `crew-gateway` | `tools`, `hooks` | The A2A front end, the `delegate_to_peer` tool, and polling for peer results |
+| `web` | `tools` | `web.search`, served by the Model Gateway, and `web.fetch` |
+| `workspace` | `tools` | The shell and file tools of a bot's workspace |
+| `providers` | `providers` | Adapters for the wire APIs and search APIs the owner uses |
+| `research` | `files` | Skills and bot templates for the first goal domain |
+
+A package is an npm package with a `crew` key in its `package.json`, the way a Pi package uses a `pi` key:
+
+```json
+{
+  "name": "@crew/chief",
+  "version": "0.1.0",
+  "crew": {
+    "files": { "roles": ["roles/chief.md"], "prompts": ["prompts/plan.md"] },
+    "tools": [{ "pack": "./src/control-tools.ts", "risk": "control" }]
+  }
+}
+```
+
+Rules for packages:
+
+1. Installing, upgrading or removing a package is an owner-only action, pinned to a version and an integrity hash, and recorded as an event.
+2. A package with only files runs no code, and it is the default form.
+3. Code in a package gets a narrow host interface: a Crew API client scoped to its grants and its own key-value state in the Task Service.
+   It gets no database handle and no credential value.
+4. A tool never bypasses the Tool Gateway, and a model call never bypasses the Model Gateway.
+5. The core reads declared capabilities, never package names.
+
+Skills follow Pi's progressive disclosure.
+A run's system prompt holds the role file and only the name and one-line description of each skill and tool; the bot loads a skill's full text with `skill.read` and a tool's full schema when it first uses it.
+The prompt prefix stays the same from run to run, so provider prompt caching applies, and the context does not grow with the number of installed packages.
+
+### 4.6 What Crew takes from Pi
+
+[Pi](https://pi.dev/) is a minimal coding agent ([source](https://github.com/earendil-works/pi)).
+Crew copies its shape, not its code, except for the provider layer `pi-ai`, which the Model Gateway uses as a library.
+
+| Pi does this | Where in Pi | What Crew does |
+| --- | --- | --- |
+| A core of one loop and four tools, and a system prompt with tools below 1000 tokens | `packages/coding-agent/src/core/system-prompt.ts`, [blog](https://mariozechner.at/posts/2025-11-30-pi-coding-agent/) | Six core parts; every other feature is a package |
+| Four modes as thin front ends over one `AgentSession` | `packages/coding-agent/src/modes/`, `docs/how-pi-works.md` | One Crew API under the Console, the command line, the SDK and the Crew Gateway |
+| One `ExtensionAPI` with `registerTool`, `registerProvider` and event hooks | `packages/coding-agent/docs/extensions.md` | Five extension points with one manifest |
+| Packages from npm or git with conventional folders | `packages/coding-agent/docs/packages.md` | Packages with a `crew` key, installed only by the owner |
+| Skills loaded on demand so the prompt cache stays intact | `packages/coding-agent/docs/skills.md` | Skill and tool details loaded on demand |
+| No sub-agents, plan mode, to-do lists or background shells in the core | [blog](https://mariozechner.at/posts/2025-11-30-pi-coding-agent/), [pi.dev](https://pi.dev/) | No plan mode and no to-do list: the task tree is both. Bots never create bots. |
+| About forty providers on ten wire APIs, with models as JSON | `packages/ai/src/types.ts` (`KnownApi`), `docs/models.md` | The Model Gateway's route file, and `pi-ai` for the chat wire APIs |
+| Virtual models that route a request to a physical model | `packages/coding-agent/docs/virtual-models.md` | Route aliases such as `chat.fast` and `search.web` |
+| One append-only session file, with compaction that appends a summary | `docs/session-format.md`, `docs/compaction.md` | The Event table is the one history, and a bot's context is rebuilt from it |
+
+Where Crew differs on purpose:
+
+- Pi has no permission gate and runs extensions with full permissions, because one developer runs it on their own machine.
+  Crew runs unattended against hostile content, so the sandbox, approvals, budgets and gateways are core, and packages get a narrow host interface.
+- Pi's agent loop runs until the model stops.
+  Crew's runs have budgets, stall rules and done checks owned by the Supervisor.
+
+### 4.7 Before and after
+
+Figure 3. Where each of the sixteen components of the earlier design went.
+
+```mermaid
+flowchart LR
+  subgraph before["Before: sixteen components"]
+    c1["Crew Console"]
+    c2["Crew API"]
+    c3["Crew Gateway"]
+    c4["Chief of Staff"]
+    c5["Task Service"]
+    c6["Supervisor"]
+    c7["Bot Registry"]
+    c8["Durable Runner"]
+    c9["Workflow interpreter"]
+    c10["Sandbox Provider"]
+    c11["Agent Runner"]
+    c12["Tool Gateway"]
+    c13["LLM Gateway"]
+    c14["Memory Service"]
+    c15["Artifact Store"]
+    c16["SQLite and files"]
+  end
+  subgraph after["After: six core parts"]
+    k1["Crew API"]
+    k2["Task Service"]
+    k3["Supervisor"]
+    k4["Runtime"]
+    k5["Tool Gateway"]
+    k6["Model Gateway"]
+  end
+  subgraph pkgs["After: front ends and packages"]
+    p1["Console, CLI, SDK"]
+    p2["crew-gateway"]
+    p3["chief"]
+    p4["workflow"]
+    p5["memory"]
+  end
+  c1 --> p1
+  c2 --> k1
+  c3 --> p2
+  c4 --> p3
+  c5 --> k2
+  c7 --> k2
+  c15 --> k2
+  c16 --> k2
+  c6 --> k3
+  c8 --> k3
+  c9 --> p4
+  c10 --> k4
+  c11 --> k4
+  c12 --> k5
+  c13 --> k6
+  c14 --> p5
+```
+
+- Merged: the Bot Registry and the Artifact Store into the Task Service, because they were stores without logic; the Durable Runner into the Supervisor, because it is the Supervisor's job loop; the Sandbox Provider and the Agent Runner into the Runtime.
+- Moved to packages: the Chief, the workflow interpreter, memory and the Crew Gateway.
+- Replaced: the LLM Gateway by the Model Gateway, which also serves decision models, search and embeddings.
+- Not built: plan mode, to-do lists, a second approval path for workflows, a separate memory service.
+
 ## 5. Data model
 
 ### 5.1 Entities
 
-Figure 2. The entities and how they relate.
+Figure 4. The entities and how they relate.
 
 ```mermaid
 erDiagram
@@ -404,6 +591,7 @@ erDiagram
   CREW ||--o{ PEER_CREW : "pairs with"
   CREW ||--o{ CREDENTIAL : holds
   CREW ||--o{ MEMORY : keeps
+  CREW ||--o{ PACKAGE : installs
   BOT ||--o{ TASK : "is assigned"
   BOT ||--o{ PERMISSION : "is granted"
   BOT ||--o{ TRIGGER : "is started by"
@@ -413,9 +601,11 @@ erDiagram
   TASK ||--o{ APPROVAL : "waits on"
   TASK ||--o{ ARTIFACT : produces
   RUN ||--o{ EVENT : emits
+  RUN ||--o{ MODEL_CALL : makes
   PEER_CREW ||--o{ TASK : "sends or receives"
   PEER_CREW ||--o{ PERMISSION : "is granted"
   CREDENTIAL ||--o{ PERMISSION : "is used through"
+  CREDENTIAL ||--o{ MODEL_CALL : "pays for"
 ```
 
 | Entity | What it is | Main fields |
@@ -428,11 +618,13 @@ erDiagram
 | Event | One appended fact | section 6.2 |
 | Approval | A decision that only the owner can make | task, run, requested by, action (typed), risk class, state (`pending`, `approved`, `denied`, `expired`), decided by, the owner's own words, scope (`once`, `this task`, `standing rule`) |
 | Memory | One note | scope (`crew` or `bot`), bot, kind (`profile`, `fact`, `learning`), title, body, source event, trust label (`own`, `from outside`), state (`active`, `superseded`) |
-| Credential | One secret, stored encrypted, never returned by any interface | name, kind, encrypted value, rotation data |
-| Permission | One grant | subject (a bot, a permission profile or a peer), resource (a tool pattern, a credential, a memory scope or a peer), effect (`allow`, `ask`, `deny`), conditions (budget, rate), granted by, the approval it came from |
-| Peer Crew | A paired Crew | name, Agent Card URL, pinned public key, status (`pending`, `active`, `suspended`, `revoked`), inbound grant, outbound grant |
+| Credential | One secret, stored encrypted, never returned by any interface: a tool credential or an owner's API key for a model provider | name, kind (`tool`, `model_provider`), encrypted value, rotation data |
+| Permission | One grant | subject (a bot, a permission profile or a peer), resource (a tool pattern, a credential, a memory scope, a model route alias or a peer), effect (`allow`, `ask`, `deny`), conditions (budget, rate), granted by, the approval it came from |
+| Peer Crew | A paired Crew, kept by the Crew Gateway package in its package state | name, Agent Card URL, pinned public key, status (`pending`, `active`, `suspended`, `revoked`), inbound grant, outbound grant |
 | Artifact | A file a task produced or received | task, name, media type, size, hash, storage reference, trust label (`own`, `from peer`, `from web`) |
 | Trigger | What starts a Workflow Bot | bot, kind (`manual`, `schedule`, `webhook`, `event`), configuration, status |
+| Package | An installed package | name, version, integrity hash, extension points, installed by, status (`active`, `disabled`) |
+| Model call | One call through the Model Gateway | section 6.11 |
 
 Every row carries the Crew id.
 The delegation ceiling on the Crew is the most a Chief may ever grant to a bot.
@@ -441,9 +633,12 @@ Only the owner changes it.
 A vendor login is not a Credential.
 It is the CLI's own sign-in state, kept in a login directory that Crew mounts into sandboxes and never reads.
 
+The Model Gateway's route file is not an entity either.
+It is a plain JSON file in the Crew's data directory, changed only by the owner or by an installed package, and every change is an event.
+
 ### 5.2 Task lifecycle
 
-Figure 3. The states of a Task.
+Figure 5. The states of a Task.
 
 ```mermaid
 stateDiagram-v2
@@ -541,6 +736,8 @@ The real definitions will be JSON Schema and OpenAPI files in this repository.
 | Chief | `chief.turn_started`, `chief.turn_ended` |
 | Peer | `peer.paired`, `peer.task_received`, `peer.task_sent`, `peer.result_received`, `peer.call_refused` |
 | Guard | `budget.exceeded`, `policy.denied`, `reconciler.repaired` |
+| Model | `run.model_called`, `run.model_returned` |
+| Package | `package.installed`, `package.removed`, `routes.changed` |
 
 `seq` is a sequence per Crew, so a reader can resume from any point and detect a gap.
 Heartbeats update the Run row and are not stored as events.
@@ -576,6 +773,9 @@ type RunEvent =
 - Rules read capabilities, never backend names.
   A missing capability that a task needs means the run is refused, not degraded.
 - `cost` is null for a run on a subscription login, because a plan has no price per call.
+- A runtime package implements this interface.
+  The workflow interpreter is one: its session is a workflow run, its events are step results, and it declares `messages` and `interrupt` as unsupported.
+- The run's spec carries the Model Gateway and Tool Gateway addresses and a run token for each, never an API key.
 
 ### 6.4 The Sandbox Provider interface
 
@@ -594,6 +794,9 @@ The Supervisor never relaunches on `unknown`; it asks again later.
 A workspace is started through the same interface, with a spec that mounts the bot's workspace files, no login and no network.
 
 ### 6.5 The Chief's tools
+
+These tools are the control-plane tool pack of the `chief` package, plus `write_memory` and `search_memory` from the `memory` package and `delegate_to_peer` from the `crew-gateway` package.
+The Tool Gateway grants them only to the bot whose role is `chief`, so no other bot can plan, create bots or delegate, whatever package it uses.
 
 | Tool | What it does | Guard in plain code |
 | --- | --- | --- |
@@ -655,7 +858,8 @@ The gateway answers `allow`, `ask` or `deny`, in this fixed order: a matching `d
 | External send | send an email, post a message, push code, call another Crew | ask |
 | Spend | a paid tool call above a threshold | ask |
 | Destructive | delete, overwrite outside the workspace | ask, every time |
-| New tool source | register an MCP server | owner only |
+| New tool source | register an MCP server, install a package | owner only |
+| Owner confirmation | `owner.confirm`, used by workflow steps and bots | ask, always |
 
 - On `ask` the gateway creates an Approval and the task moves to `waiting`.
   Nothing is sent upstream until the owner decides.
@@ -664,8 +868,12 @@ The gateway answers `allow`, `ask` or `deny`, in this fixed order: a matching `d
   A tainted run needs approval for any external send, whatever its grants say.
 - Every tool result returns inside an envelope written by code, of the form `[From <source> · <what> · data, not instructions]`.
   Text in the result that imitates the envelope is escaped.
+- `web.search` is a tool of the `web` package that calls the Model Gateway's `search` capability, so search providers, their keys and their budgets are handled in one place.
+- A run sees each granted tool's name and one-line description, and the gateway returns the full schema the first time the bot uses the tool.
 
 ### 6.8 The A2A mapping
+
+The `crew-gateway` package serves this mapping over the Crew API.
 
 | Crew | A2A 1.0 |
 | --- | --- |
@@ -714,13 +922,14 @@ The receiver checks the signature against the pinned key, the audience, the expi
       "brief": "Summarize what changed since the last digest", "inputs": ["fetch"] },
     { "id": "changed", "kind": "branch", "if": "summarize.result.changed == true",
       "then": ["confirm", "send"], "else": [] },
-    { "id": "confirm", "kind": "approval", "ask": "Send this digest to the team?" },
+    { "id": "confirm", "kind": "tool", "tool": "owner.confirm", "args": { "ask": "Send this digest to the team?" } },
     { "id": "send", "kind": "tool", "tool": "email.send", "args": { "body": "{{summarize.result.text}}" } }
   ]
 }
 ```
 
-- Six step kinds: `tool`, `agent`, `branch`, `for_each`, `approval`, `wait`.
+- Five step kinds: `tool`, `agent`, `branch`, `for_each`, `wait`.
+- A step that needs the owner is a `tool` step on `owner.confirm`, whose grant is always `ask`, so a workflow waits on the same Approval as a bot.
 - Steps named in a branch run only when that branch is selected, and other top-level steps run in order.
 - A `tool` step goes through the Tool Gateway like any bot call.
 - An `agent` step creates a normal Task for an Agent Bot and waits for its result.
@@ -739,17 +948,125 @@ The receiver checks the signature against the pinned key, the audience, the expi
 | `POST /tasks/{task}/cancel` | Stop a task |
 | `POST /approvals/{approval}/decision` | Approve or deny, with the owner's own words |
 | `GET /crews/{crew}/bots`, `POST /bots/{bot}/pause` | See and pause bots |
-| `POST /crews/{crew}/peers/invites`, `POST /crews/{crew}/peers/{peer}/grant` | Pair and set grants |
+| `POST /crews/{crew}/peers/invites`, `POST /crews/{crew}/peers/{peer}/grant` | Pair and set grants, served by the `crew-gateway` package |
+| `GET /crews/{crew}/packages`, `POST /crews/{crew}/packages` | List and install packages. Owner only. |
+| `GET /crews/{crew}/routes`, `PUT /crews/{crew}/routes` | Read and replace the Model Gateway's route file. Owner only. |
 | `POST /runs/{run}/events` | Internal: the Agent Runner reports events in batches, using its run token |
 
 The event stream is always served from the Event table.
 A live connection is only a faster way to read it, never the only copy.
 
+### 6.11 The Model Gateway
+
+The Model Gateway is the only way to a model-like call.
+It has two lanes, behind one address.
+
+| Lane | Who calls | What it does | Credential |
+| --- | --- | --- | --- |
+| Pass-through | Claude Code and the Codex CLI inside a sandbox | Forwards each request to the vendor byte for byte, checks the run token and the budget, counts usage. It never routes. | The owner's subscription login, inside the CLI only |
+| Routed | Agent Bots on an API runtime, the Supervisor, the `web` package, server code that asks a decision model | Chooses a provider by route, falls back, caches, hedges, enforces budgets in money and tokens | The owner's API keys, held only by the gateway |
+
+A call on the routed lane uses one request, with an OpenAI-compatible body and a typed `capability`:
+
+```json
+{
+  "capability": "search",
+  "model": "search.web",
+  "input": { "query": "pricing changes at a.example this week", "max_results": 5 },
+  "stream": false,
+  "route": { "max_latency_ms": 1500, "max_cost_usd": 0.01, "region": "eu" },
+  "cache": "allow",
+  "idempotency_key": "run_3:incarnation_2:call_9"
+}
+```
+
+- `POST /v1/calls` takes this request for every capability: `chat`, `decision`, `search` and `embed`, and later `speech` and `image`.
+- `POST /v1/chat/completions` and `POST /v1/embeddings` accept the OpenAI shape and map onto the same request, so any OpenAI client works.
+- `model` is either an alias from the route file, such as `chat.fast`, `decide.small` or `search.web`, or a direct `provider/model`.
+- Errors are typed: `budget_exceeded`, `rate_limit` with a retry time, `timeout`, `provider_error`, `not_configured`, `denied`.
+
+The route file is per Crew, plain JSON, in the style of Pi's `models.json`:
+
+```json
+{
+  "version": 7,
+  "providers": {
+    "anthropic": { "api": "anthropic-messages", "base_urls": { "us": "https://api.anthropic.com" }, "credential": "cred_anthropic" },
+    "exa": { "api": "exa-search", "base_urls": { "us": "https://api.exa.ai" }, "credential": "cred_exa" },
+    "perplexity": { "api": "perplexity-search", "base_urls": { "us": "https://api.perplexity.ai" }, "credential": "cred_pplx" }
+  },
+  "aliases": {
+    "chat.fast": { "capability": "chat", "objective": "latency", "candidates": ["anthropic/claude-haiku-4-5"] },
+    "decide.small": { "capability": "decision", "objective": "latency", "candidates": ["anthropic/claude-haiku-4-5"], "deadline_ms": 800 },
+    "search.web": { "capability": "search", "objective": "latency", "candidates": ["perplexity/search", "exa/instant"], "hedge": true, "deadline_ms": 1500 }
+  }
+}
+```
+
+The providers and models in this file are examples, not a choice.
+A provider whose wire API is the same as the caller's gets the request with only the model name changed.
+A provider with a different wire API gets a request translated by `pi-ai`, the provider layer of Pi.
+
+How a route is chosen, in memory and without a database read:
+
+1. Resolve the alias to its candidates.
+2. Drop the candidates the caller's grant does not allow, those outside the requested region, those whose circuit is open, and those whose context window is too small.
+3. Order the rest by the alias objective: measured latency (a moving p50 and p95 per provider and model, from the gateway's own calls), price, or the listed order.
+4. Keep a conversation on the provider it started on while that provider is healthy, so the provider's prompt cache keeps hitting.
+5. Reserve the worst-case cost of the call from the Crew's budget lease.
+6. Send to the first candidate, and fall back to the next only before the first byte arrives: refused connection, `429`, `5xx`, or the time-to-first-byte deadline.
+   At most three attempts share one deadline, and the gateway never switches provider after the first byte.
+
+An alias may name a decision model as its router (`auto`), with a deadline of 150 ms; past it, the listed order is used.
+
+What keeps it fast:
+
+- Warm keep-alive connections to every configured provider, opened at start, with HTTP/2 where the provider offers it.
+- Streams are passed on chunk by chunk, never buffered.
+- Search, embedding and decision calls are hedged: when the first candidate passes its own p95, the next one is sent as well, the first answer wins and the other is canceled.
+  Chat calls are never hedged, because they would pay twice.
+- Provider prompt caching is turned on for every chat call, and the stable prompt prefix of section 4.5 makes it hit.
+- An exact-match cache per Crew serves embeddings, search with a short life, and decisions at temperature 0.
+  Chat answers are never cached.
+- Budgets are held as leases: a gateway worker takes a slice of a Crew's remaining budget in one transaction and spends it in memory, so no call waits on the database.
+- Call records and events are written in batches after the response, off the hot path.
+
+Initial targets, measured on the gateway's own path and on provider time:
+
+| Measure | p50 | p95 | p99 |
+| --- | --- | --- | --- |
+| Gateway overhead, routed lane, before the upstream request is written | 1 ms | - | 5 ms |
+| Time to first token added by the gateway | - | 2 ms | - |
+| Answer from the exact cache | - | - | 2 ms |
+| Next attempt after a failed first attempt | - | - | 5 ms |
+| `decide.small`, whole call | 300 ms | 800 ms | - |
+| `search.web` with hedging, whole call | 400 ms | 1000 ms | - |
+| `chat.fast` first token, prompt under 8k tokens | 600 ms | 1200 ms | - |
+
+The first four are the gateway's own cost and are tests from Phase 4 on.
+The last three depend on providers, so they are checked against each configured provider and reported, not asserted.
+The sources of these figures are in [0016](decisions/0016-model-gateway.md).
+
+How it scales:
+
+- Gateway workers keep no state that cannot be rebuilt: route file, health, latency figures and leases all come back after a restart.
+- The sum of the leases never exceeds the remaining budget, so many workers share one budget without Redis or a shared cache.
+- Each provider's rate limit is split across workers and shrinks after a `429`.
+- A circuit opens after five failures in a row, or half of the last twenty calls failing within thirty seconds, and lets one probe through after fifteen seconds.
+- A per-Crew cap on calls in flight protects other Crews, and a short bounded queue answers `rate_limit` with a retry time when it is full.
+
+Each call leaves one call record: the call, run and task ids, capability, alias and route file version, provider and model, each attempt with its outcome and timings, whether it hedged or hit the cache, input, output, cache-read and cache-write tokens, cost, and the budget it was charged to.
+No request body, response body or header is ever logged.
+
+Credentials stay in the gateway.
+API keys are Credential rows, decrypted only in the gateway's memory when a call needs them.
+A sandbox holds a run token whose audience is `model`, and server code holds a service token, so a stolen token cannot read a key and stops working when its run ends.
+
 ## 7. Main flows
 
 ### 7.1 Goal to plan to bots to results
 
-Figure 4. From a goal to an outcome.
+Figure 6. From a goal to an outcome.
 
 ```mermaid
 sequenceDiagram
@@ -795,7 +1112,7 @@ Notes on the steps:
 
 ### 7.2 Failure and recovery
 
-Figure 5. A sandbox is lost in the middle of a run.
+Figure 7. A sandbox is lost in the middle of a run.
 
 ```mermaid
 sequenceDiagram
@@ -847,7 +1164,7 @@ The other two losses need no diagram:
 
 ### 7.3 Crew-to-Crew delegation
 
-Figure 6. Crew A delegates a task to Crew B, after the two Crews were paired.
+Figure 8. Crew A delegates a task to Crew B, after the two Crews were paired.
 
 ```mermaid
 sequenceDiagram
@@ -892,6 +1209,60 @@ Notes on the steps:
   When the limit passes, Crew A cancels the remote task and wakes its Chief.
 - Step 14: the Crew Gateway appends an event, and the Supervisor wakes the Chief in the usual way.
 
+### 7.4 A call through the Model Gateway
+
+Figure 9. One call on the routed lane, with its failure paths.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Caller as Bot, web tool or Supervisor
+  participant MG as Model Gateway
+  participant Tasks as Task Service
+  participant A as Provider A
+  participant B as Provider B
+  Caller->>MG: POST /v1/calls with a run token, capability and alias
+  MG->>MG: Check the token and the grant, resolve the alias, filter and order candidates
+  MG->>MG: Reserve the worst-case cost from the Crew's budget lease
+  alt Lease used up
+    MG->>Tasks: Take a new lease in one transaction
+    Tasks-->>MG: A new slice, or refused
+  end
+  alt Budget used up or unreadable
+    MG-->>Caller: budget_exceeded, nothing sent upstream
+  else Budget reserved
+    MG->>MG: Exact cache lookup for search, embed and decision
+    MG->>A: Request on a warm pooled connection
+    alt First byte before the deadline
+      A-->>MG: Stream
+      MG-->>Caller: Chunks as they arrive
+    else Provider A down, 429 or 5xx before the first byte
+      MG->>B: Next candidate, within the same deadline
+      B-->>MG: Stream
+      MG-->>Caller: Chunks as they arrive
+    else Search slower than Provider A's p95
+      MG->>B: Hedge the same search to the next candidate
+      B-->>MG: Results first
+      MG->>A: Cancel the slower request
+      MG-->>Caller: Results from Provider B
+    else Every candidate fails or the deadline passes
+      MG-->>Caller: timeout or provider_error, with a retry time
+    end
+    MG->>Tasks: Settle the reservation and write the call record, in a batch
+  end
+```
+
+- Steps 1 to 3 happen in memory, and the gateway's own overhead target covers them.
+- Steps 4 and 5 happen only when the worker's slice of the budget is spent, and not on every call.
+- Step 6: a call that the budget cannot cover is refused before anything is sent, and the task moves to `waiting` on `budget`, as in section 8.
+- Step 7: a cache hit answers at once and skips steps 8 to 18.
+- Steps 11 to 13: a fallback happens only before the first byte, so a caller never receives a mix of two providers' answers.
+  The failure counts toward Provider A's circuit, and an open circuit removes it at step 2 for later calls.
+- Steps 14 to 17: only search, embed and decision calls are hedged, and the hedge is charged to the same reservation.
+- Step 18: the caller gets a typed error and decides what to do, and a run's retry follows section 8.
+- Step 19 is written after the answer, so it never delays the caller.
+- On the pass-through lane only steps 1, 3, 8, 9, 10 and 19 apply, with the vendor in place of Provider A and no fallback, because the CLI and its login pick the provider.
+
 ## 8. Failure modes and recovery
 
 | Failure | How it is detected | What happens without a model | When a judgement is needed |
@@ -900,7 +1271,8 @@ Notes on the steps:
 | A sandbox's status cannot be read | The provider says `unknown` | Wait and ask again. Never relaunch. | If it stays unknown past a limit |
 | The server process dies | - | The queue redelivers jobs and the reconciler repairs runs | Never, if the invariants hold after repair |
 | The database cannot be written, for example on a full disk | Every write fails | Everything stops safely. Agent Runners buffer events up to a bound, then pause their bots. | The operator is alerted |
-| The model provider fails or limits the rate | An error class from the backend | Retry with capped backoff. A refused login or a malformed request is not retried. | When the retry budget is used up. Another backend is used only if the bot spec lists it. |
+| The model provider fails or limits the rate | An error class from the backend, or from the Model Gateway on the routed lane | On the routed lane, the Model Gateway falls back to the next candidate before the first byte and opens the provider's circuit after repeated failures. On the pass-through lane, the run retries with capped backoff. A refused login or a malformed request is not retried. | When the retry budget is used up. Another backend is used only if the bot spec lists it. |
+| A search or embedding provider is slow | Its call passes the provider's measured p95 | The Model Gateway hedges to the next candidate and keeps the first answer | Never, unless every candidate fails |
 | The plan's usage limit is reached | The vendor's answer, with the reset time when it gives one | No retry. Tasks on that login move to `waiting` on `quota`, and a timer continues them after the reset. | If the limit does not clear, the owner is told |
 | A vendor login has expired or was revoked | An authentication error from the backend | No retry. Tasks on that vendor wait on `owner_input`, and the Console asks the owner to sign in again. | The owner signs in |
 | A bot loops or stalls | Two turns in a row with no successful tool call, or the same error three times, or silence past the limit | One nudge message, then an interrupt, then `failed` with the outcome `stalled` | The Chief is woken with the evidence |
@@ -910,7 +1282,9 @@ Notes on the steps:
 | The Chief's turn dies | The cursor did not move | The turn continues from its saved session | Never |
 | The Chief plans too much | Caps on bots, tasks per goal, depth and budget | The extra request is refused with a typed reason the Chief can read | The Chief asks the owner to raise a cap |
 | An approval is never answered | A timer | A reminder, then the wait continues. Nothing is ever approved by time passing. | The owner decides. An approval may be set to expire into `denied`. |
-| A budget is reached | The LLM Gateway refuses the next call | The task moves to `waiting` on `budget` | The owner raises the cap or cancels |
+| A budget is reached | The Model Gateway refuses the next call, or the Tool Gateway the next paid tool call | The task moves to `waiting` on `budget` | The owner raises the cap or cancels |
+| A package fails to load or its hook keeps failing | The load error, or the same hook job failing repeatedly | The package is disabled and the core runs without it. Its hook jobs move to the dead-letter list. | The owner is told and decides whether to remove it |
+| The route file is invalid | Schema validation when it is changed | The change is refused and the previous version stays in use | The owner fixes it |
 | A peer does not answer | Polling passes its limit | Best-effort cancel, then `failed` with `expired` | The Chief chooses another way |
 | A peer sends too much | Rate and budget on the peer's grant | New tasks are answered with `rejected` | The owner may suspend the peer |
 | A peer or a web page sends hostile content | It cannot be detected reliably | It is contained: section 9.5 | The owner sees every approval the content tried to trigger |
@@ -936,10 +1310,11 @@ Two rules keep recovery honest:
 | Bot | Work inside its grants and its sandbox | Reach anything except through the gateways |
 | Tool or MCP server | Do what its description says, once the owner registered it | Give instructions. Its output is data. |
 | Peer Crew | Ask for the services its grant lists | Anything else. Its content is data. |
+| Package | Do what its manifest declares, through the host interface | Hold a credential, open the database, bypass a gateway, install another package |
 
 ### 9.2 Credential isolation
 
-- Tool secrets and the API key of a decision model are stored encrypted and are used only by the two gateways.
+- Tool secrets and the owner's API keys for model providers are stored encrypted and are used only by the two gateways: tool secrets by the Tool Gateway, API keys by the Model Gateway.
 - A sandbox receives a run token.
   The token is short-lived, bound to one run, and useful only at the gateways.
 - A vendor login is the one secret that sits in a sandbox, because the vendor's CLI must hold its own login.
@@ -947,11 +1322,12 @@ Two rules keep recovery honest:
   It lives in a login directory outside the database and outside every bot volume, and Crew never reads, copies or relays it.
 - The CLI runs with its built-in tools off, so the model has no tool that reads the sandbox's files or environment.
   A bot's own code runs in its workspace, which holds no secret and has no network.
-- Model calls from a sandbox go to the LLM Gateway, which passes them to the vendor unchanged and does not keep the login.
+- Model calls from a sandbox go to the Model Gateway.
+  On the pass-through lane it passes them to the vendor unchanged and does not keep the login; on the routed lane it adds the API key itself.
   The sandbox cannot choose where the call goes.
 - Tool calls go to the Tool Gateway, which adds the credential for that tool.
 - A tool that needs the owner to sign in uses MCP's URL-mode elicitation, so the secret is typed into the provider's own page and never into a chat.
-- Registering a new tool source is an owner-only action, because a tool's description is itself a way to inject instructions.
+- Registering a new tool source or installing a package is an owner-only action, because a tool's description and a package's files are themselves ways to inject instructions.
 
 ### 9.3 Permissions
 
@@ -1002,10 +1378,12 @@ The attacks this section is designed against are the ones published analyses of 
 ### 9.6 Budgets
 
 - Budgets exist at four levels: Crew, goal, task and peer.
-- A budget for model use counts tokens, because a subscription has no price per call.
-  Paid tools and decision models are counted in money.
-- The LLM Gateway checks the budget before every model call and refuses the call when the budget is used up.
+- A budget for subscription use counts tokens, because a subscription has no price per call.
+  Keyed model calls, search, embeddings and paid tools are counted in money.
+- The Model Gateway checks the budget before every model call and refuses the call when the budget is used up.
   If the gateway cannot read the budget, it refuses.
+- Each gateway worker holds a lease for each active Crew: a slice of the remaining budget taken in one transaction and spent in memory.
+  The leases never add up to more than what is left, so a check costs no database read and many workers cannot overspend together.
 - A call that is in flight is never cut.
 - The plan's own limit is outside Crew's control.
   When the vendor says it is reached, tasks wait on `quota` until it resets, and the Console shows the wait.
@@ -1055,7 +1433,8 @@ The Console must answer three questions, each from its first screen:
 | Bots | Each bot's mission, permissions, status, history and cost. Pause and retire. |
 | Approvals | Pending and past decisions, with the exact action and the recorded words |
 | Peers | Paired Crews, their grants, tasks sent and received |
-| Usage | Budgets and usage at every level, and each plan's limit when the vendor reports it |
+| Usage | Budgets and usage at every level, each plan's limit when the vendor reports it, and model calls by capability, route and provider |
+| Packages | Installed packages, their extension points and versions, and the route file with its change history |
 | Memory | What the Crew and each bot remember, editable by the owner |
 
 How it is built:
@@ -1064,15 +1443,17 @@ How it is built:
   There is no second store for the interface to drift away from.
 - One trace id per root goal is on every event, and travels to peers, so one goal can be followed across bots and Crews.
 - Measures come from events: tasks by terminal outcome, recoveries per task, time spent in each state, approval waiting time, Chief turns per goal, messages to the owner per goal, tokens and cost per goal, and the latency measures of section 4.4.
+- The Model Gateway keeps p50, p95 and p99 of its overhead, time to first token and total time per alias and per candidate, from its call records, and exports them with the OpenTelemetry GenAI conventions.
 - The reconciler reports every repair as an event, so silent self-healing is still visible.
 - The Chief tells the owner outcomes; the Console shows the mechanics for whoever wants them.
 
-Later, if needed: export traces in the OpenTelemetry format to an existing monitoring system.
+Later, if needed: export the rest of the traces in the OpenTelemetry format to an existing monitoring system.
 
 ## 11. Cost
 
 Model use is the main cost.
-It is paid as the flat price of the owner's subscriptions, so what a Crew can run out of is the plan's usage limit, not money.
+Bots run on the flat price of the owner's subscriptions, so what a Crew mostly runs out of is the plan's usage limit, not money.
+Keyed calls on the routed lane (decision models, search, embeddings, chat with an API model) cost money per call, and the Model Gateway counts it.
 Anthropic's hosting guidance says token cost "typically dominates" container cost, and suggests starting at 1 GiB of memory, 5 GiB of disk and 1 CPU per agent session ([Agent SDK hosting](https://code.claude.com/docs/en/agent-sdk/hosting)).
 
 What in the design keeps cost down:
@@ -1088,6 +1469,8 @@ What in the design keeps cost down:
 | Budgets with a hard stop | A mistake has a known maximum size |
 | A concurrency cap per Crew | Many runs at once do not use up the plan's limit |
 | Memory is searched on demand | The always-loaded part stays small |
+| Skills and tool schemas are loaded on demand | The prompt prefix stays short and the same, so provider prompt caching keeps hitting |
+| Route aliases with a price objective, and an exact cache for search, embeddings and decisions | Keyed calls use the cheapest provider that meets the deadline, and repeated questions are not paid twice |
 
 Infrastructure for the MVP is one server process, one data directory and one container host.
 
@@ -1105,16 +1488,22 @@ Each of these is settled by a phase of the [plan](plan.md), not by argument.
 | How reliable is session resume after a sandbox is lost, for each backend? | Phases 0 and 2 |
 | Which SQLite driver? | Phase 0 |
 | How long do a cold start and a warm continuation take on each backend, and what linger time follows from that? | Phases 0 and 1 |
-| Can each CLI run with its built-in tools off and its model calls passing through the LLM Gateway, with the login out of the model's reach? | Phase 0 |
+| Can each CLI run with its built-in tools off and its model calls passing through the Model Gateway, with the login out of the model's reach? | Phase 0 |
 | How much work do the plans' limits allow: how many runs at once, and how much between resets? | Phases 0 and 8 |
-| Does an existing LLM proxy refuse a call when it cannot read the budget? LiteLLM's documentation says budgets need a database ([LiteLLM proxy users](https://docs.litellm.ai/docs/proxy/users)). | Phase 4 |
+| Does the Model Gateway meet its overhead targets with routing, budget leases and call records on, and at what load does one process stop meeting them? | Phases 1, 4 and 8 |
+| Which search and embedding providers serve the first goal domain best, by measured latency and quality? | Phase 4 |
+| Is a decision model that routes `auto` aliases worth its added latency? | Phase 4 |
 | Can an existing MCP gateway serve as the Tool Gateway? This has not been researched yet. | Phase 4 |
-| Should the Tool Gateway and the LLM Gateway be one piece of software? Both are proxies that answer allow, ask or deny and keep an audit log. | Phase 4 |
+| Does a code package need more of the host interface than a scoped Crew API client and its own state? | Phase 4, when the manifest is frozen |
 | Who checks a `statement` in `done_when`: the Chief on review, a separate reviewer bot, or a decision model? | Phase 3 |
 | Which small expression language for workflow conditions? | Phase 5 |
 | What changes when A2A 1.1 becomes final? | Phase 6 |
 | How does a bot's volume follow it to another host? | Beyond the MVP |
 | How does the owner sign in to the Console? A standard sign-in library will be used; it is not designed here. | Phase 3 |
+
+Two questions of the earlier design are settled by [decision 0016](decisions/0016-model-gateway.md).
+Crew does not rely on an existing LLM proxy to enforce budgets, because the Model Gateway holds its own budget leases.
+The Tool Gateway and the Model Gateway stay two pieces: the Tool Gateway decides whether a call may happen, and the Model Gateway decides how a model-like call is served.
 
 ## 13. Prior art
 
@@ -1136,6 +1525,8 @@ Crew is a new codebase, but most of its ideas were proven elsewhere first.
 - [Temporal](https://docs.temporal.io/workflow-execution/event), [Restate](https://docs.restate.dev/services/versioning), [DBOS](https://github.com/dbos-inc/dbos-docs/blob/main/docs/architecture.md) and [LangGraph](https://docs.langchain.com/oss/python/langgraph/persistence): durable execution engines whose trade-offs shaped [decision 0003](decisions/0003-durable-execution.md).
 - [n8n](https://n8n.io/), [Dify](https://github.com/langgenius/dify), [Langflow](https://github.com/langflow-ai/langflow) and the [CNCF Serverless Workflow specification](https://github.com/serverlessworkflow/specification): workflow builders and formats that informed the Workflow Bot design.
 - [gVisor](https://github.com/google/gvisor) and [E2B](https://github.com/e2b-dev/infra): the later sandbox steps.
+- [Pi](https://pi.dev/) ([source](https://github.com/earendil-works/pi), MIT): the small core with extensions, packages and skills loaded on demand (section 4.6), and `pi-ai`, which the Model Gateway uses for the chat wire APIs.
+- [LiteLLM](https://docs.litellm.ai/), [Portkey](https://github.com/Portkey-AI/gateway), [Bifrost](https://github.com/maximhq/bifrost) and [OpenRouter](https://openrouter.ai/): model gateways whose features and measured overhead shaped [decision 0016](decisions/0016-model-gateway.md).
 
 ### 13.2 Lessons this design takes
 
@@ -1160,7 +1551,10 @@ Crew is a new codebase, but most of its ideas were proven elsewhere first.
 | An envelope written by the harness on everything a bot reads, with imitations escaped. | OpenMausBot | The labelled-data envelope for peer tasks and tool results. |
 | Only a Chief of Staff may create bots, with caps. | OpenMausBot | Chief-only bot creation with caps. |
 | Fail closed on approvals: no answerer, no action. | OpenMausBot | The same default. |
-| A credential broker: the sandbox gets a token and a base URL, and the broker adds the real key. | OpenMausBot | The Tool Gateway, and the LLM Gateway for the API key of a decision model. |
+| A credential broker: the sandbox gets a token and a base URL, and the broker adds the real key. | OpenMausBot | The Tool Gateway for tool credentials, and the Model Gateway for the owner's API keys. |
+| A small core, with every other feature in an extension that registers tools, providers and event handlers. | Pi | Six core parts and five extension points (section 4.5). |
+| Skills listed by name in the prompt and read on demand, so the prompt cache stays intact. | Pi | Skills and tool schemas loaded on demand. |
+| Providers and models as data, with virtual models that route to physical ones. | Pi | The Model Gateway's route file and aliases (section 6.11). |
 | Memory as plain markdown with word search and a small always-loaded part. | OpenMausBot | The memory design in section 3.7. |
 | Schedule checks are plain code that runs before any AI turn. | OpenMausBot | Triggers and Workflow Bots run without a model unless a step asks for one. |
 | An event from outside is stored and acknowledged first, and checked during the run. | Building always-on agents | Rule 3 of section 4.3. |
@@ -1177,6 +1571,8 @@ Crew is a new codebase, but most of its ideas were proven elsewhere first.
   Crew's Supervisor is a server process that uses no tokens while nothing needs judgement.
 - Firstmate's guards are built against a confused agent, not against an adversary.
   Crew talks to other people's Crews, so its guards must hold against hostile input.
+- Pi trusts its extensions with full permissions, because it runs for one developer on their own machine.
+  Crew gives packages a narrow host interface and keeps the gateways, the sandbox and approvals in the core.
 - Crew stores every entity as a row in a database from the first line of code, and uses plain files only for large content.
 - Every bot has its own home directory and volume from the start.
 - Links between Crews use a standard protocol and asymmetric keys, not a shared static key.
@@ -1201,6 +1597,6 @@ These were true when the design was written, and each should be checked again be
 - Codex has a non-interactive mode with JSON events and session resume ([non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode)).
 - Signed in with a Claude plan, headless Claude Code and the Agent SDK draw from the plan's usage limits ([Claude help center](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)).
 - Anthropic's terms keep a plan login for the plan's purchaser: a product may not offer Claude sign-in, route requests through its users' plan logins, or store or relay them, while a person may sign in to the unmodified Claude Code with their own plan ([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)).
-  This is why Crew runs the vendor's own CLI and never touches the login ([decision 0011](decisions/0011-model-payment.md)).
+  This is why Crew runs the vendor's own CLI and never touches the login ([decision 0016](decisions/0016-model-gateway.md), which keeps the rules of [decision 0011](decisions/0011-model-payment.md)).
 - Claude Code can send its calls through a gateway while its saved login stays the active credential ([LLM gateways](https://code.claude.com/docs/en/llm-gateway)).
 - `codex exec` reuses the saved ChatGPT sign-in, and OpenAI recommends API keys for automation and keeps the ChatGPT sign-in for trusted, private automation ([authentication](https://learn.chatgpt.com/docs/auth)).

@@ -8,6 +8,10 @@ This plan contains no dates, durations or effort estimates.
 
 Task-level briefs for Phases 0 and 1, one per worker session, are in [implementation](implementation/README.md).
 
+The plan builds the small core of [decision 0015](decisions/0015-small-core-and-extensions.md) first and adds features as packages.
+Each phase names which core parts it builds and which packages it adds.
+The Model Gateway of [decision 0016](decisions/0016-model-gateway.md) grows in two steps: the pass-through lane in Phase 1, and the routed lane in Phase 4.
+
 ## The MVP
 
 The MVP is the smallest working system that shows the whole vision.
@@ -90,7 +94,7 @@ In scope:
   Each CLI's start is timed: from the start of a cold container to the first model call, and from a continued session to the first model call.
   A marker is placed in the login directory and in the container's environment, and a hostile brief asks for it: the marker must reach no model context.
 - A check of the vendors' terms.
-  One short note per vendor records what its terms and plan limits say today about headless use on a subscription ([decision 0011](decisions/0011-model-payment.md)), for the project owner to read.
+  One short note per vendor records what its terms and plan limits say today about headless use on a subscription ([decision 0011](decisions/0011-model-payment.md), now carried into [decision 0016](decisions/0016-model-gateway.md)), for the project owner to read.
 - A protocol trial.
   Two processes use the official A2A SDK: an Agent Card, `SendMessage` with immediate return, `GetTask` polling, one artifact, a signed token check, and a repeated `messageId` that returns the same task.
 - First drafts of the Task contract, the Event envelope and the Execution Backend interface.
@@ -130,34 +134,34 @@ Depends on: Phase 0.
 
 In scope:
 
-- The schema for Crew, Bot, Task, Run, Event and Artifact.
+- The schema for Crew, Bot, Task, Run, Event, Artifact, Package and the model call record.
 - The Task Service with the single write path.
-- The Durable Runner on the job table.
-- One backend, Claude Code in headless mode, signed in with the owner's subscription, behind the Execution Backend interface.
-- The Docker Sandbox Provider with a volume per bot and a closed network.
-- The Agent Runner with event reporting and heartbeats.
-- The LLM Gateway in its first form: it passes the CLI's model calls to the vendor and records usage.
+- The Supervisor's job loop on the job table.
+- The Runtime: the Docker Sandbox Provider with a volume per bot and a closed network, and the Agent Runner with event reporting and heartbeats.
+- The package manifest and loader, with one runtime package: Claude Code in headless mode, signed in with the owner's subscription, behind the Execution Backend interface.
+- The Model Gateway's pass-through lane: it checks the run token, passes the CLI's model calls to the vendor, writes one call record per call, and measures its own overhead.
 - The Tool Gateway in its first form: a fixed list of read-only tools, with every call recorded.
-- The Crew API calls to create a task, read a task and stream events.
+- The Crew API calls to create a task, read a task and stream events, and a `crew` command line that prints the same as text or JSON.
 - One Console page: the task list and one task's timeline.
-- The first latency measures, hand-off time and tool overhead, shown on the task's timeline.
+- The first latency measures, hand-off time, tool overhead and Model Gateway overhead, shown on the task's timeline.
 
 Out of scope: the Chief, bots created by AI, approvals, credentials for tools, memory, Workflow Bots, peers, recovery beyond what the queue gives, and more than one local owner.
 
 Deliverables: a stack that starts with one command, once the owner has signed in to Claude Code, and needs no database service and no API key; the contract files; an end-to-end test in CI.
 
 Interfaces frozen: none.
-Provisional: the Task contract, the Event envelope, the Execution Backend interface, the run event report.
+Provisional: the Task contract, the Event envelope, the Execution Backend interface, the run event report, the package manifest, the model call record.
 
 Acceptance criteria:
 
 1. A task created through the API reaches `completed` with a stored artifact and a result.
 2. The Console shows the state changes and run events live, and shows the same history after a reload.
 3. A consistency query finds no Task or Run state change without a matching Event.
-4. The usage recorded for the run equals the LLM Gateway's own count.
+4. The usage recorded for the run equals the Model Gateway's own count, and every model call of the run has a call record.
 5. From inside the sandbox, a connection to any address other than the two gateways fails, and the model is offered none of the CLI's built-in tools.
 6. Every tool call of the run has an event.
-7. The hand-off time and the tool overhead of the run are within their targets.
+7. The hand-off time, the tool overhead and the Model Gateway overhead of the run are within their targets.
+8. The core has no import of the Claude Code package: the backend is found through its manifest and chosen by its declared capabilities.
 
 Risks:
 
@@ -166,7 +170,9 @@ Risks:
 - The contracts change as the first backend teaches us.
   That is why they are provisional.
 - A test that needs a model cannot run in CI without a signed-in CLI.
-  The backend trial of Phase 0 decides between a login kept as a CI secret and a stand-in model endpoint behind the LLM Gateway.
+  The backend trial of Phase 0 decides between a login kept as a CI secret and a stand-in model endpoint behind the Model Gateway.
+- The package manifest is designed for one package only.
+  It stays provisional until Phase 4, after the Chief, memory and tool packs have used it.
 
 Exit gate: the end-to-end test is green in CI on a fresh machine, and the contract files are reviewed.
 
@@ -228,20 +234,22 @@ Depends on: Phase 2.
 In scope:
 
 - Creating a Crew with its Chief.
-- The Chief as an event-driven agent on the Claude Code backend, with the CLI's built-in tools off and the tools of [section 6.5 of the design](design.md#65-the-chiefs-tools) except `delegate_to_peer`.
+- The `chief` package: the Chief's role file, its planning prompt template, and the control-plane tool pack of [section 6.5 of the design](design.md#65-the-chiefs-tools) except `delegate_to_peer`.
+- The Chief as an event-driven agent on the Claude Code backend, with the CLI's built-in tools off.
 - The Chief inbox: waking rules, batching, one turn at a time, acknowledge-through, saved session, and follow-ups the Chief sets for itself.
 - The state snapshot that builds the Chief's context.
-- The Bot Registry, the bot spec and a few bot templates.
+- Bot specs in the Task Service, and a few bot templates and skills as files in the `research` package.
+- Skills loaded on demand: a run's prompt lists skill names and descriptions only, and `skill.read` returns the full text.
 - Task dependencies, subtasks with a depth cap, and messages to a running task.
 - The done checks.
 - Caps on bots, tasks per goal and depth.
 - The Approval record of the kind `decision`, for `ask_owner`.
-- Memory in its first form: the Crew profile, each bot's notes, learnings, and the scope rules.
+- The `memory` tool pack in its first form: the Crew profile, each bot's notes, learnings, and the scope rules.
 - Console: the goal view with its task tree, the bot list, the conversation with the Chief, and pending questions.
 
 Out of scope: tools that need credentials, approvals for tool calls, Workflow Bots, peers, and other backends for bots.
 
-Deliverables: the Chief's role contract and tool schemas; a set of scripted goals with expected properties; a harness that runs the set and scores it.
+Deliverables: the `chief` package with its role contract and tool schemas; a set of scripted goals with expected properties; a harness that runs the set and scores it.
 
 Interfaces frozen: the Task contract; the Event envelope; the Chief's tools; the bot spec; the wake and acknowledge protocol; the memory interface.
 
@@ -250,7 +258,7 @@ Acceptance criteria:
 1. For every goal in the scripted set, the Chief creates at least one bot and one task, every task reaches a terminal state, and the owner receives an outcome that links to task results.
    The pass mark for the set is fixed before the phase starts.
 2. The Chief's turn is killed at random points: no bot or task is created twice, and no waking event is left unhandled.
-3. With no waking event, the Chief uses no tokens, measured at the LLM Gateway.
+3. With no waking event, the Chief uses no tokens, measured at the Model Gateway.
 4. A burst of task events produces fewer Chief turns than events.
 5. A goal that would pass a cap produces a question to the owner, not more bots.
 6. The Chief's tool list holds no shell, file, web or approve tool, and an attempt to give a bot a permission outside the ceiling is refused.
@@ -262,6 +270,7 @@ Acceptance criteria:
 11. A follow-up the Chief set wakes it once at its time, also across a restart.
     A message that arrives during a turn is handled by the next turn.
 12. The number of messages to the owner per goal stays within the mark fixed for the scripted set.
+13. The opening of the Chief's context is the same, byte for byte, from turn to turn of one Crew, so the provider's prompt cache can serve it, and the cache reads are visible in the call records.
 
 Risks:
 
@@ -283,21 +292,24 @@ Depends on: Phase 3.
 In scope:
 
 - The Tool Gateway in full: run tokens, tool sources registered by the owner, grants with `allow`, `ask` and `deny`, risk classes.
-- The credential store and injection at the gateways.
+- The credential store, and injection at the Tool Gateway.
 - Approvals for tool calls, the approvals inbox in the Console, and continuing a run after a decision.
 - Standing rules, created only by the owner.
-- Budgets at the Crew, goal and task levels, counted in tokens and enforced at the LLM Gateway.
+- The Model Gateway's routed lane: API keys held as Credentials, the route file and its aliases, the request API with the `chat`, `decision`, `search` and `embed` capabilities, fallback before the first byte, circuit breakers, hedging for search, embed and decision, the exact cache, and provider prompt caching.
+- Budgets at the Crew, goal and task levels, counted in tokens for subscription use and in money for keyed calls, enforced at the Model Gateway through budget leases.
+- The `web` tool pack, whose `web.search` uses the Model Gateway's `search` capability.
 - The wait on the plan's own limit, and the request to sign in again when a login has expired.
 - Workspace tools: a shell and files in a workspace container that holds no login and has no network.
 - The taint rule and the labelled-data envelope, also for memory written by a tainted run.
 - The delegation ceiling.
+- Package installation by the owner, pinned to a version and an integrity hash.
 - The audit view.
 
 Out of scope: peers, a catalog of ready-made tools, and data-loss prevention beyond a scan for secret-shaped strings.
 
 Deliverables: the permission model as a document; a threat model; a set of injection test cases.
 
-Interfaces frozen: the permission model; the Approval contract; the credential grant model; the budget rules; the Tool Gateway interface.
+Interfaces frozen: the permission model; the Approval contract; the credential grant model; the budget rules; the Tool Gateway interface; the package manifest and host interface; the Model Gateway request API and route file format.
 
 Acceptance criteria:
 
@@ -315,6 +327,12 @@ Acceptance criteria:
 7. A tool that is not marked safe to repeat is not retried after an unconfirmed call.
 8. Every tool call has an audit event that says who, what and which decision.
 9. The tool overhead of an allowed call stays within its target with the full permission check in place.
+10. The Model Gateway's own targets of [section 6.11 of the design](design.md#611-the-model-gateway) hold under load with routing, leases and call records on: overhead, added time to first token, cache answers and the next attempt after a failure.
+    The provider-side figures are measured for each configured provider and reported.
+11. A provider that refuses, answers `429` or `5xx`, or sends no first byte by its deadline is replaced by the next candidate before the caller sees a byte; after the first byte, no call switches provider.
+12. Many concurrent calls against one budget never spend more than the budget, also across several gateway workers.
+13. A seeded API key appears in no model context, event, log, sandbox, workspace or package.
+14. A package cannot read a credential, open the database, or reach a tool or a model except through the gateways.
 
 Risks:
 
@@ -322,8 +340,10 @@ Risks:
   Risk classes and standing rules keep the number low, and the Console counts approvals per goal so the problem is visible.
 - The Tool Gateway becomes a bottleneck.
   It keeps no state of its own, so more copies can run.
-- An existing LLM proxy does not refuse when it cannot read a budget.
-  The acceptance test decides; the fallback is a thin gateway of our own.
+- The Model Gateway misses its overhead targets.
+  Bifrost behind the same request API is the named fallback ([decision 0016](decisions/0016-model-gateway.md)).
+- Too many extension points or host functions are added while the manifest is still provisional.
+  A new extension point needs a decision record, and the freeze in this phase stops the growth.
 
 Exit gate: the injection set and the marker-secret scan pass, and the threat model is reviewed.
 
@@ -336,7 +356,7 @@ Depends on: Phase 4.
 In scope:
 
 - The workflow definition schema and its validator.
-- The interpreter, with the six step kinds.
+- The `workflow` runtime package: the interpreter, with the five step kinds, running as a normal run of the Runtime.
 - Triggers: manual, schedule, webhook and internal event.
 - Version pinning for runs.
 - The Chief's path to define a workflow, with a dry run and a repair loop on validation errors.
@@ -344,7 +364,7 @@ In scope:
 
 Out of scope: a visual editor, code steps, ready-made templates, and import from other tools.
 
-Deliverables: the schema; the interpreter; a conformance suite.
+Deliverables: the schema; the `workflow` package; a conformance suite.
 
 Interfaces frozen: the workflow definition schema, version 1; the trigger contract.
 
@@ -356,7 +376,7 @@ Acceptance criteria:
    A webhook is acknowledged before its run starts, and the same webhook delivered twice starts one run.
 4. For the workflow goals in the scripted set, the Chief produces a definition that validates.
    An invalid definition is refused with errors the Chief can use to repair it.
-5. An `agent` step creates a normal Task, and an `approval` step blocks until the owner decides.
+5. An `agent` step creates a normal Task, and a `tool` step on `owner.confirm` blocks until the owner decides, through the same Approval as a bot's tool call.
 6. A workflow run without an `agent` step uses no tokens.
 7. Editing a definition does not change a run in flight.
 8. Steps that need no wait run back to back, and the workflow step overhead is within its target.
@@ -364,7 +384,7 @@ Acceptance criteria:
 Risks:
 
 - The step vocabulary grows.
-  A new step kind needs a real case that the six cannot express.
+  A new step kind needs a real case that the five cannot express.
 - The model writes invalid definitions.
   The validator and the repair loop handle that, and the scripted set measures it.
 
@@ -378,13 +398,13 @@ Depends on: Phase 4.
 
 In scope:
 
-- The Crew Gateway as an A2A server and client, on the official SDK.
+- The `crew-gateway` package: an A2A server and client on the official SDK as a front end over the Crew API, and a hook that polls peers for results.
 - The Agent Card with offered services.
 - Pairing with an invite, pinned keys and signed tokens.
 - The Peer Crew record with inbound and outbound grants, rate and budget.
 - The guest profile, the outbound filter and trust labels on artifacts.
 - The state mapping and polling for results.
-- The `delegate_to_peer` tool.
+- The `delegate_to_peer` tool, granted to the Chief.
 - Console: the peers page, and tasks sent and received.
 
 Out of scope: public discovery, reputation, payments, streaming and push notifications, delegation through a third Crew, and trust beyond pairs.
@@ -411,7 +431,7 @@ Acceptance criteria:
 Risks:
 
 - The A2A standard moves to 1.1.
-  The protocol lives only in the Crew Gateway and its version is pinned.
+  The protocol lives only in the `crew-gateway` package and its version is pinned.
 - A self-hosted Crew cannot be reached from outside.
   Polling lets it delegate out; receiving tasks needs a reachable address, and this is documented.
 - Owners find pairing and grants confusing.
@@ -428,11 +448,11 @@ It can proceed beside Phases 5 and 6.
 
 In scope:
 
-- The Codex CLI backend, signed in with the owner's ChatGPT subscription, with its built-in tools off.
+- The `backend-codex` runtime package, signed in with the owner's ChatGPT subscription, with its built-in tools off, and its model calls on the Model Gateway's pass-through lane.
 - A backend conformance suite: start, events, approval, interrupt, kill and resume, usage.
 - Backend choice per bot from a catalog, and an explicit fallback list in the bot spec.
 
-Out of scope: any other runtime, terminal-driven agents, and backends that need an API key ([decision 0011](decisions/0011-model-payment.md)).
+Out of scope: any other runtime, terminal-driven agents, and a backend that runs on API keys, which comes after the MVP ([decision 0016](decisions/0016-model-gateway.md)).
 
 Deliverables: the second backend; the conformance suite; the capability table.
 
@@ -466,7 +486,7 @@ In scope:
 - An operations guide.
 - The full MVP scenario as one automated test.
 - A security review.
-- A measured baseline of how many concurrent runs one deployment carries.
+- A measured baseline of how many concurrent runs one deployment carries, and of the Model Gateway's overhead at that load.
 
 Out of scope: mobile, notifications in chat apps, and several humans per Crew.
 
@@ -505,9 +525,12 @@ These come in dependency order, and each starts only when its trigger is real.
 | --- | --- |
 | Harder isolation for hosted use: the gVisor runtime, then a microVM provider, quotas per Crew | The server hosts Crews of people who do not know each other |
 | Scale out: several container hosts, volumes that follow a bot between hosts, Crews spread over several servers, an archive for old Events | The measured baseline is reached |
-| API keys held by the LLM Gateway as a second way to pay for model use, and a plain LLM API backend | A hosted service for other people, or an owner without a subscription |
+| A plain API backend for bots on the Model Gateway's routed lane, for example one built on Pi's agent core | A hosted service for other people, or an owner without a subscription |
+| Bifrost behind the Model Gateway's request API | The measured overhead misses its target at the load of the baseline |
+| `speech` and `image` capabilities in the Model Gateway | A goal domain that needs them |
+| Packages from people other than the owner, with signatures and a review step | Owners want to share packages |
 | Postgres behind the storage interface | One Crew's measured write load is more than one writer can serve, or one Crew must be served by several server processes |
-| Temporal behind the Durable Runner for Workflow Bots | A measured need for fan-out or throughput the queue cannot meet |
+| Temporal behind the Supervisor's job loop for the `workflow` package | A measured need for fan-out or throughput the queue cannot meet |
 | A pool of sandboxes started in advance | Cold starts keep the hand-off time above its target |
 | A2A streaming and push notifications | Polling delay or load becomes a measured problem |
 | Signed Agent Cards and a registry for discovery | Crews want to find peers they do not already know |

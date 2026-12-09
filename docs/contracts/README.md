@@ -18,6 +18,21 @@ The trial imports the TypeScript draft, checks every example and every normalize
 These timings measure contract validation only, not system hand-off, gateway overhead or backend startup.
 P0-09 owns latency targets.
 
+## Changes for the Model Gateway
+
+[Decision 0016](../decisions/0016-model-gateway.md) replaces the LLM Gateway with the Model Gateway, and [decision 0015](../decisions/0015-small-core-and-extensions.md) moves features into packages.
+Only the Model Gateway decision changes these drafts, and only in these places:
+
+| File | Change | Why |
+| --- | --- | --- |
+| [execution-backend.ts](execution-backend.ts) | `RunSpec.llm_gateway_url` is renamed `model_gateway_url` | The gateway is renamed |
+| [event.schema.json](event.schema.json) | The actor kind `llm_gateway` is renamed `model_gateway` | The gateway is renamed |
+| [event.schema.json](event.schema.json) | `run.model_called` requires `capability`, one of `chat`, `decision`, `search` or `embed` | One gateway now serves every model-like call, and hand-off time must count only the run's own model calls |
+| [event.schema.json](event.schema.json) | `$defs/llm_usage` is renamed `model_call` and requires `capability`, `provider` (null when unknown), `cost_usd` (null on a subscription) and `cache_hit` | The call record of the design's section 6.11; keyed calls cost money and the exact cache answers some calls |
+
+The pass-through lane fills these fields for a CLI's calls with `capability: "chat"`, the vendor as `provider`, `cost_usd: null` and `cache_hit: false`.
+Decision 0015 changes none of these drafts: the Task, the Event envelope, the run report and the Execution Backend interface are the same for a runtime package.
+
 ## Evidence and remaining live gates
 
 The [durability trial](../trials/durability.md) proves atomic event/row/job writes, event replay, contiguous sequence numbers and idempotent recovery on `node:sqlite`.
@@ -88,7 +103,7 @@ An opaque owner reference identifies the local owner without storing a personal 
 | Assign sandbox or workspace | `run.sandbox_assigned { run }` | Replace Run snapshot even if state remains starting |
 | Start, suspend, lose or end Run | `run.started`, `run.suspended`, `run.lost`, `run.ended` | Replace Run snapshot; `run.ended.end` distinguishes a result from a typed failure; a loss ends that attempt |
 | Increase Run usage | `run.usage { turn_id, delta, run }` | Apply each backend turn delta once and verify it equals the new cumulative snapshot |
-| Record LLM Gateway request and final usage row | `run.model_called { request_id, model, received_at }`, `run.model_returned { request_id, usage }` | The latter recreates `llm_usage`; the former anchors the first call even when a response never finishes |
+| Record Model Gateway request and final call row | `run.model_called { request_id, capability, model, received_at }`, `run.model_returned { request_id, usage }` | The latter recreates `model_calls`; the former anchors the first call even when a response never finishes |
 | Insert Artifact | `artifact.stored { artifact }` | Recreate metadata including hash/storage reference; the file is committed before its row and event |
 | Refresh last heartbeat | No event, explicitly per design 6.2 | Operational liveness only; initialize from the run creation time and refresh from accepted reports, never treat replayed liveness as current |
 
@@ -112,7 +127,7 @@ A denied or cancelled call that was never forwarded has `forwarded_at: null` and
 For an allowed call, tool overhead is forwarded minus received, including its durable pre-forward write and permission check.
 Persisted timestamps permit timeline reconstruction; same-process monotonic durations are the authoritative benchmark when available.
 An unfinished call has no completed overhead sample; do not substitute the Event commit time or count an approval hold as allowed-call overhead.
-`run.model_called.received_at` is captured by the LLM Gateway at request arrival, so hand-off time starts at the task-ready event commit and ends at the first request's arrival, not at its later event commit.
+`run.model_called.received_at` is captured by the Model Gateway at request arrival, so hand-off time starts at the task-ready event commit and ends at the first request's arrival, not at its later event commit.
 Do not buffer gateway responses waiting for a model-returned event.
 Future wake, continue, workflow and peer timings need their later-phase events.
 

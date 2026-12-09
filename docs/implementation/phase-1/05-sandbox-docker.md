@@ -51,7 +51,7 @@ export interface DockerProviderOptions {
 - Containers are labelled `crew.crew_id`, `crew.run_id` and `crew.bot_id`, so `list(crewId)` and the Phase 2 reconciler can find them.
 - `start(spec)` runs the image with the flags from the harness note: `--cap-drop ALL`, `--security-opt no-new-privileges`, a non-root user, a read-only root with a `tmpfs` for `/tmp`, memory, CPU and PID limits, no Docker socket, the closed network only, the bot volume, the login directory as the trial note says, and the run's files (run spec and run token) mounted read-only at `/run/crew/`.
   It never passes a secret through an environment variable or a command-line argument.
-- The relay forwards exactly two names to the host: `llm-gateway` and `sandbox-gateway`.
+- The relay forwards exactly two names to the host: `model-gateway` and `sandbox-gateway`.
 - `status(ref)` maps `docker inspect`: running to `running`; exited or dead to `exited`; "no such container" to `missing`; any other error, a timeout, or a Docker daemon that does not answer to `unknown`.
 - `stop(ref)` stops with a short grace period, then removes the container; stopping a missing container is not an error.
 
@@ -70,7 +70,7 @@ Vitest tests, all passing:
 1. `provider.test.ts` (fake docker): `docker run` receives every hardening flag and no secret in its arguments or environment; each `docker inspect` answer maps to the right status; a timeout and a daemon error both give `unknown`.
 2. `volume.docker.test.ts`: `ensureVolume` twice gives one volume; a file written by one container on the volume is read by the next.
 3. `hardening.docker.test.ts`: inside a started sandbox, `id -u` is not 0, the effective capabilities are all zero, writing to `/` fails, and `/var/run/docker.sock` does not exist.
-4. `network.docker.test.ts`: inside a started sandbox, connections to `llm-gateway` and `sandbox-gateway` reach test listeners on the host; connections to `1.1.1.1:443`, `8.8.8.8:53` and another host port fail; resolving `example.com` fails.
+4. `network.docker.test.ts`: inside a started sandbox, connections to `model-gateway` and `sandbox-gateway` reach test listeners on the host; connections to `1.1.1.1:443`, `8.8.8.8:53` and another host port fail; resolving `example.com` fails.
 5. `lifecycle.docker.test.ts`: `start`, `status` (running), `stop`, `status` (missing); `list` returns only this Crew's sandboxes.
 
 `npm run check` passes, and the Docker tests pass in CI.

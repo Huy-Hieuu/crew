@@ -49,7 +49,7 @@ export interface TaskApi {
 ```
 
 - Types come from `@crew/contracts`; the page keeps the wire's `snake_case` fields and does not invent its own copy of the model.
-- The page reads only the Crew API ([design 4.2](../../design.md#42-layers-and-components), row 1).
+- The page reads only the Crew API ([design 4.2](../../design.md#42-core-parts-and-front-ends), front ends).
 - The event stream resumes from the last sequence number it saw after a dropped connection.
 - The 3D office keeps running on the simulated Crew; this task does not change the scene or its panels.
 

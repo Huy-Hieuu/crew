@@ -1,6 +1,6 @@
 # 0006 - Workflow representation: a small declarative definition
 
-Status: Accepted
+Status: Superseded by [0015](0015-small-core-and-extensions.md)
 
 ## Context
 

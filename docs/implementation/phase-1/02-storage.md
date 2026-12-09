@@ -70,7 +70,7 @@ export interface Tx extends ReadTx {
     reschedule(id: number, owner: string, runAt: number, error: string): void
     fail(id: number, owner: string, error: string): void                // sets failed_at; never claimed again
   }
-  llmUsage: { insert(row: LlmUsageRow): void }
+  modelCalls: { insert(row: ModelCallRow): void }
 }
 
 export interface ReadTx {
@@ -81,7 +81,7 @@ export interface ReadTx {
   events: { after(seq: number, limit: number): EventRow[]; forTask(taskId: string): EventRow[]; lastSeq(): number }
   artifacts: { get(id: string): ArtifactRow | null; forTask(taskId: string): ArtifactRow[] }
   jobs: { nextDueAt(): number | null; list(): Job[] }
-  llmUsage: { forRun(runId: string): LlmUsageRow[] }
+  modelCalls: { forRun(runId: string): ModelCallRow[] }
 }
 
 export interface ArtifactFiles {
@@ -103,7 +103,7 @@ Tables of migration 0001 (columns in `snake_case`; JSON columns are TEXT holding
 | `events` | `seq` INTEGER PRIMARY KEY AUTOINCREMENT, `crew_id`, `task_id`, `run_id`, `type`, `actor` JSON, `payload` JSON, `trace_id`, `idempotency_key` UNIQUE, `at` |
 | `artifacts` | `id` PK, `crew_id`, `task_id`, `run_id`, `name`, `media_type`, `size`, `sha256`, `storage_ref`, `trust`, `created_at`; UNIQUE(`task_id`, `name`) |
 | `jobs` | `id` INTEGER PK, `crew_id`, `kind`, `payload` JSON, `run_at`, `attempts`, `max_attempts`, `lease_owner`, `lease_until`, `last_error`, `failed_at`, `dedupe_key` UNIQUE, `created_at` |
-| `llm_usage` | `id` PK, `crew_id`, `run_id`, `started_at`, `ended_at`, `model`, `status`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `offered_tools` JSON |
+| `model_calls` | `id` PK, `crew_id`, `run_id`, `started_at`, `ended_at`, `capability`, `provider`, `model`, `status`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `cost_usd`, `cache_hit`, `offered_tools` JSON |
 | `schema_migrations` | `version`, `applied_at` |
 
 Use the exact columns the contracts imply; where a contract field and this table differ, the contract wins.

@@ -13,7 +13,7 @@ Build the sandbox image that holds it and the pinned Claude Code CLI.
 
 ## Read first
 
-- [Design 4.2](../../design.md#42-layers-and-components) (row 11), [6.2](../../design.md#62-the-event-envelope) (heartbeats and incarnation tokens) and [6.10](../../design.md#610-the-crew-api) (`POST /runs/{run}/events`).
+- [Design 4.2](../../design.md#42-core-parts-and-front-ends) (core part 4, the Runtime), [6.2](../../design.md#62-the-event-envelope) (heartbeats and incarnation tokens) and [6.10](../../design.md#610-the-crew-api) (`POST /runs/{run}/events`).
 - [Design 7.2 Failure and recovery](../../design.md#72-failure-and-recovery): the runner buffers and retries when the server is down.
 - [Design 8 Failure modes](../../design.md#8-failure-modes-and-recovery): the row about a database that cannot be written.
 - `docs/trials/backend-claude-code.md`: the image contents, the CLI version, the user and the mount layout.
@@ -40,7 +40,7 @@ Inputs inside the sandbox, all read-only, written by the Supervisor through the 
 ```text
 /run/crew/run-spec.json     RunSpec: run id, task brief, backend, model, gateway URLs, session to resume if any
 /run/crew/run-token         the run token, aud 'sandbox' (reports and tools)
-/run/crew/llm-token         the run token, aud 'llm'
+/run/crew/model-token       the run token, aud 'model'
 ```
 
 The report request, as the contracts define it:
@@ -64,6 +64,7 @@ Behaviour:
 - On `SIGTERM` the runner stops the backend, flushes what it can within a short grace period, and exits.
 - Exit codes: 0 after `completed` was delivered, 1 after `failed` was delivered, 2 when the report could not be delivered, 3 for a stale or ended run.
 - The runner never prints the run tokens, and passes to the backend only what the backend needs.
+- The runner finds the backend named in `RunSpec.backend` through the `crew.runtimes` entry of the installed runtime packages, and imports no backend package by name ([design 4.5](../../design.md#45-extension-points-and-packages)).
 
 The image:
 

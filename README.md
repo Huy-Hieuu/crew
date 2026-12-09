@@ -46,10 +46,12 @@ The last column names the phase of the [plan](docs/plan.md) that delivers it.
 | Goal in, outcome out | You state a goal. The Chief of Staff plans the tasks, creates the bots, delegates and reports the outcome with links to the evidence. | Phase 3 |
 | Two kinds of bots | An Agent Bot reasons and uses tools. A Workflow Bot runs a fixed, repeatable definition and uses a model only when a step asks for one. | Phase 3 and Phase 5 |
 | Runs that survive | Tasks, sessions and events are stored, so work continues after a crash or a restart and can wait for a long time at no compute cost. | Phase 2 |
-| Approvals and hard caps | Sensitive actions wait for the owner. Every tool has a permission of allow, ask or deny, and every task has a token budget. | Phase 4 |
+| Approvals and hard caps | Sensitive actions wait for the owner. Every tool has a permission of allow, ask or deny, and every task has a budget. | Phase 4 |
 | Secrets stay outside the bots | Bots run in sandboxes and reach tools only through a gateway that holds the credentials. | Phase 4 |
 | Crew to Crew | Two Crews pair once, then delegate tasks to each other over A2A 1.0, each side limited by a grant. | Phase 6 |
 | Your own subscriptions | Bots run on Claude Code and the Codex CLI, signed in with the owner's plan, so the Crew needs no API key. | Phase 1 and Phase 7 |
+| One Model Gateway | Every model, decision, search and embedding call goes through one gateway that picks a fast, healthy provider, holds any API keys and enforces budgets. | Phase 1 and Phase 4 |
+| A small core | Six core parts; the Chief, workflows, memory, the Crew Network and the backends are packages on five extension points. | From Phase 1 |
 | Latency first | Plain code starts the next step when the previous one commits, and every hop is measured. | Measured from Phase 1 |
 | One Console | Goals, tasks, bots, approvals, usage and the Crew network in one interface. | A part in every phase, complete in Phase 8 |
 
@@ -65,11 +67,11 @@ flowchart TB
     chief["Chief of Staff"]
     bots["Agent Bots and Workflow Bots<br/>in sandboxes"]
     crewgateway["Crew Gateway"]
-    gateways["Tool Gateway and LLM Gateway"]
+    gateways["Tool Gateway and Model Gateway"]
   end
   peer(["A paired Crew"])
   tools(["Tools over MCP"])
-  models(["Model vendors<br/>the owner's subscriptions"])
+  models(["Model vendors and search providers<br/>subscriptions and API keys"])
 
   owner -->|"① goal"| console
   console <-->|"② root task, ⑨ outcome"| runtime
@@ -97,7 +99,7 @@ flowchart TB
 8. Work for another person's Crew goes through the Crew Gateway, over A2A.
 9. The runtime checks each result against the task's contract, and the Chief reports the outcome to the owner.
 
-The full component diagram, with all sixteen components, is in the [design](docs/design.md#4-architecture).
+The full diagram of the six core parts and the packages around them is in the [design](docs/design.md#4-architecture).
 
 ## How it works
 
@@ -119,8 +121,9 @@ An Agent Bot is an LLM agent.
 It runs on Claude Code or the Codex CLI in headless mode inside a hardened container, with the CLI's built-in tools turned off.
 The only tools the model has are the ones the Tool Gateway offers it.
 
-A Workflow Bot is a small JSON definition with six step kinds: `tool`, `agent`, `branch`, `for_each`, `approval` and `wait`.
-Crew's own interpreter runs it, and a trigger starts it: a schedule, a webhook, an internal event or a manual start.
+A Workflow Bot is a small JSON definition with five step kinds: `tool`, `agent`, `branch`, `for_each` and `wait`.
+A step that needs the owner is a `tool` step on `owner.confirm`, so it waits on the same approval as any bot.
+The `workflow` package runs it, and a trigger starts it: a schedule, a webhook, an internal event or a manual start.
 Only an `agent` step uses a model.
 
 Both kinds share one task record, one lifecycle and one event log, so the Console and the recovery code treat them the same way.
@@ -187,7 +190,8 @@ Only the Console prototype has code so far.
 | Storage | SQLite, one database file per Crew, with plain files for large content | [Accepted](docs/decisions/0014-storage.md) |
 | Durable execution | An append-only event log, explicit state machines and a small job table | [Accepted](docs/decisions/0003-durable-execution.md) |
 | Agent runtime | Claude Code and the Codex CLI in headless mode, behind one backend interface | [Accepted](docs/decisions/0004-agent-runtime.md) |
-| Model access | The owner's own subscriptions, with API keys only for small decision models | [Accepted](docs/decisions/0011-model-payment.md) |
+| Core and extensions | Six core parts and five extension points; everything else is a package | [Proposed](docs/decisions/0015-small-core-and-extensions.md) |
+| Model access | One Model Gateway: the owner's subscriptions through the vendors' CLIs, and API keys held only by the gateway for decision, search, embedding and API model calls | [Proposed](docs/decisions/0016-model-gateway.md) |
 | Sandbox | A hardened Docker container per run, a volume per bot, and a separate workspace container | [Accepted](docs/decisions/0005-sandbox.md) |
 | Tools | [MCP](https://github.com/modelcontextprotocol/modelcontextprotocol) servers behind the Tool Gateway | [Design](docs/design.md) |
 | Crew to Crew | A2A 1.0, explicit pairing, pinned keys and short-lived signed tokens | [Accepted](docs/decisions/0008-crew-to-crew-protocol.md) |
@@ -212,7 +216,8 @@ A phase is finished when its exit gate is met, and every acceptance criterion is
 | 8. The complete MVP | One interface shows everything, and the whole scenario runs as one proven test. | Planned |
 
 Phases 5, 6 and 7 do not depend on each other.
-All fourteen decision records are accepted, including the [hosting shape](docs/decisions/0002-hosting-shape.md), the [language](docs/decisions/0012-language.md) and the [first goal domain](docs/decisions/0013-first-goal-domain.md).
+Decision records 0001 to 0014 were accepted, and 0006 and 0011 are now superseded.
+[0015](docs/decisions/0015-small-core-and-extensions.md) (a small core with packages) and [0016](docs/decisions/0016-model-gateway.md) (the Model Gateway) are proposed and wait for the owner's confirmation.
 
 ## Product principles
 

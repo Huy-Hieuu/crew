@@ -8,7 +8,7 @@ Can run in parallel with: P1-01.
 ## Goal
 
 Build the test kit that lets the Phase 1 end-to-end test run in CI with no vendor login: a stand-in model endpoint that speaks the part of the Anthropic Messages API that Claude Code uses and plays a fixed script, and a small fixture web site for `web.fetch`.
-The real `claude` CLI runs against it unchanged, through the LLM Gateway, so CI tests the real path except the vendor itself.
+The real `claude` CLI runs against it unchanged, through the Model Gateway, so CI tests the real path except the vendor itself.
 
 ## Read first
 
@@ -36,7 +36,7 @@ packages/testkit/src/claude-cli.test.ts   runs the real CLI against the stand-in
 export function startStandInModel(opts: { script: ScriptName; port?: number }): Promise<StandInModel>
 
 export interface StandInModel {
-  url: string                                  // set as the LLM Gateway's Anthropic upstream in tests
+  url: string                                  // set as the Model Gateway's Anthropic upstream in tests
   requests(): { path: string; model: string | null; offeredTools: string[]; hasAuthorization: boolean; at: number }[]
   usageTotals(): { input: number; output: number; cacheRead: number; cacheWrite: number }
   close(): Promise<void>
