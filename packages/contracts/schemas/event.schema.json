@@ -1,0 +1,853 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crew.invalid/contracts/event.schema.json",
+  "title": "Event",
+  "description": "A committed Event envelope (design 6.2) with a typed payload per Phase 1 event type.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seq", "crew_id", "task_id", "run_id", "at", "type", "actor", "payload", "trace_id", "idempotency_key"],
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "crew_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "task_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "type": {
+      "type": "string"
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref"],
+      "properties": {
+        "kind": {
+          "enum": ["owner", "supervisor", "agent_runner", "tool_gateway", "model_gateway", "system"]
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "payload": {
+      "type": "object"
+    },
+    "trace_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "type": {
+          "const": "crew.created"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["crew"],
+          "properties": {
+            "crew": {
+              "$ref": "crew.schema.json"
+            }
+          }
+        },
+        "task_id": {
+          "type": "null"
+        },
+        "run_id": {
+          "type": "null"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "bot.created"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["bot"],
+          "properties": {
+            "bot": {
+              "allOf": [
+                {
+                  "$ref": "bot.schema.json"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": "active"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "task_id": {
+          "type": "null"
+        },
+        "run_id": {
+          "type": "null"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "bot.updated"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["bot"],
+          "properties": {
+            "bot": {
+              "$ref": "bot.schema.json"
+            }
+          }
+        },
+        "task_id": {
+          "type": "null"
+        },
+        "run_id": {
+          "type": "null"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "bot.paused"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["bot"],
+          "properties": {
+            "bot": {
+              "allOf": [
+                {
+                  "$ref": "bot.schema.json"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": "paused"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "task_id": {
+          "type": "null"
+        },
+        "run_id": {
+          "type": "null"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "bot.retired"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["bot"],
+          "properties": {
+            "bot": {
+              "allOf": [
+                {
+                  "$ref": "bot.schema.json"
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": "retired"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "task_id": {
+          "type": "null"
+        },
+        "run_id": {
+          "type": "null"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "task.created"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["task"],
+          "properties": {
+            "task": {
+              "allOf": [
+                {
+                  "$ref": "task.schema.json"
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "queued"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "null"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "task.state_changed"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "task"],
+          "properties": {
+            "from": {
+              "enum": ["queued", "running", "waiting", "completed", "failed", "canceled", "rejected"]
+            },
+            "task": {
+              "$ref": "task.schema.json"
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "null"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.created"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run"],
+          "properties": {
+            "run": {
+              "allOf": [
+                {
+                  "$ref": "run.schema.json"
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "starting"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.sandbox_assigned"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run"],
+          "properties": {
+            "run": {
+              "$ref": "run.schema.json"
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.started"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run"],
+          "properties": {
+            "run": {
+              "allOf": [
+                {
+                  "$ref": "run.schema.json"
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "running"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.suspended"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run"],
+          "properties": {
+            "run": {
+              "allOf": [
+                {
+                  "$ref": "run.schema.json"
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "suspended"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.lost"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run"],
+          "properties": {
+            "run": {
+              "allOf": [
+                {
+                  "$ref": "run.schema.json"
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "ended"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.output"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.usage"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["turn_id", "delta", "run"],
+          "properties": {
+            "turn_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            "delta": {
+              "$ref": "run-event-report.schema.json#/$defs/usage_totals"
+            },
+            "run": {
+              "$ref": "run.schema.json"
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.ended"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run", "end"],
+          "properties": {
+            "run": {
+              "allOf": [
+                {
+                  "$ref": "run.schema.json"
+                },
+                {
+                  "properties": {
+                    "state": {
+                      "const": "ended"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            },
+            "end": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "result"],
+                  "properties": {
+                    "kind": {
+                      "const": "completed"
+                    },
+                    "result": {
+                      "$ref": "task.schema.json#/$defs/result"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "error_class", "retry_at"],
+                  "properties": {
+                    "kind": {
+                      "const": "failed"
+                    },
+                    "error_class": {
+                      "$ref": "run-event-report.schema.json#/$defs/error_class"
+                    },
+                    "retry_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.tool_called"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["call_id", "tool", "outward", "received_at"],
+          "properties": {
+            "call_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            "tool": {
+              "type": "string",
+              "minLength": 1
+            },
+            "outward": {
+              "type": "boolean"
+            },
+            "received_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.tool_returned"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["call_id", "ok", "effect", "forwarded_at", "returned_at", "result_artifact_id", "error_class"],
+          "properties": {
+            "call_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "effect": {
+              "enum": ["none", "confirmed", "unknown"]
+            },
+            "forwarded_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "returned_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+            },
+            "result_artifact_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "error_class": {
+              "anyOf": [
+                {
+                  "$ref": "run-event-report.schema.json#/$defs/error_class"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.model_called"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request_id", "capability", "model", "received_at"],
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            "capability": {
+              "enum": ["chat", "decision", "search", "embed"]
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "received_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "run.model_returned"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request_id", "usage"],
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            "usage": {
+              "$ref": "model-call.schema.json"
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "artifact.stored"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["artifact"],
+          "properties": {
+            "artifact": {
+              "$ref": "artifact.schema.json"
+            }
+          }
+        },
+        "task_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      },
+      "type": "object",
+      "required": ["type", "task_id", "run_id", "payload"]
+    }
+  ]
+}
