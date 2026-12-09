@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { isTerminal } from '@crew/contracts'
 import type { Event, UsageTotals } from '@crew/contracts'
 import type { CrewStore, ReadTx, TaskRow } from '@crew/storage'
-import { addUsage, allTasks, eventContract, TASK_START_JOB, zeroUsage } from './shared.ts'
+import { addUsage, allTasks, eventContract, RUN_FINISH_JOB, TASK_START_JOB, zeroUsage } from './shared.ts'
 
 export type ViolationKind =
   'seq_gap' | 'task_fold' | 'run_fold' | 'artifact_unrecorded' | 'artifact_file' | 'double_terminal' | 'no_owner'
@@ -100,8 +100,11 @@ export function checkConsistency(store: CrewStore): ConsistencyReport {
   store.read((r) => {
     checkSeq(r, violations)
     const startJobs = new Set<string>()
+    let pendingFinishJobs = 0
     for (const job of r.jobs.list()) {
-      if (job.kind !== TASK_START_JOB || job.failed_at !== null) continue
+      if (job.failed_at !== null) continue
+      if (job.kind === RUN_FINISH_JOB) pendingFinishJobs++
+      if (job.kind !== TASK_START_JOB) continue
       const payload = job.payload
       if (
         typeof payload === 'object' &&
@@ -112,13 +115,23 @@ export function checkConsistency(store: CrewStore): ConsistencyReport {
         startJobs.add(payload.task_id)
       }
     }
-    for (const task of allTasks(r)) {
+    const tasks = allTasks(r)
+    const liveRuns = tasks.reduce(
+      (n, task) => n + r.runs.forTask(task.id).filter((run) => run.state !== 'ended').length,
+      0,
+    )
+    // A queued task waiting for a free slot is owned by the live runs that fill the cap:
+    // the run.finish job of each one starts the oldest queued task.
+    const cap = r.crews.get(store.crewId)?.concurrency_cap ?? Infinity
+    const waitingForSlot = liveRuns >= cap || pendingFinishJobs > 0
+    for (const task of tasks) {
       const events = r.events.forTask(task.id).map(eventContract)
       checkTask(task, events, violations)
       checkRuns(r, task, events, violations)
       checkArtifacts(store, r, task, events, violations)
       if (isTerminal(task.state)) continue
       const liveRun = r.runs.forTask(task.id).some((run) => run.state !== 'ended')
+      if (task.state === 'queued' && waitingForSlot) continue
       if (!liveRun && !startJobs.has(task.id)) {
         violations.push({
           kind: 'no_owner',
