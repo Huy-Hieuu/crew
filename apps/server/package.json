@@ -1,0 +1,23 @@
+{
+  "name": "@crew/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts serve",
+    "login:claude": "node src/main.ts login-claude"
+  },
+  "dependencies": {
+    "@crew/contracts": "*",
+    "@crew/durable-runner": "*",
+    "@crew/model-gateway": "*",
+    "@crew/run-token": "*",
+    "@crew/sandbox-docker": "*",
+    "@crew/storage": "*",
+    "@crew/supervisor": "*",
+    "@crew/task-service": "*",
+    "@crew/tool-gateway": "*"
+  },
+  "devDependencies": {
+    "@crew/testkit": "*"
+  }
+}

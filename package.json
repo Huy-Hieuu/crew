@@ -8,9 +8,11 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/agent-runner"
+    "apps/agent-runner",
+    "apps/server"
   ],
   "scripts": {
+    "start": "npm run start -w apps/server",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
