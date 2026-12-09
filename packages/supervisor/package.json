@@ -1,0 +1,15 @@
+{
+  "name": "@crew/supervisor",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@crew/contracts": "*",
+    "@crew/durable-runner": "*",
+    "@crew/run-token": "*",
+    "@crew/storage": "*",
+    "@crew/task-service": "*"
+  }
+}
