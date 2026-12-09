@@ -177,3 +177,8 @@ A target for a provider-side number is a reason to change the route, not a promi
 - The number of providers an owner needs outgrows what `pi-ai` and the small adapters cover.
 - A vendor changes its terms or billing so that unattended subscription use is not allowed or not practical.
 - A hosted service for other people becomes a target, which needs API keys or an agreement with the vendor for every model call.
+
+## Phase 0 result
+
+The pass-through lane is confirmed against a local model fixture: the trial gateway forwarded both CLIs' calls with the credential unchanged and counted their usage ([harness](../trials/backend-harness.md), [Claude Code](../trials/backend-claude-code.md), [Codex](../trials/backend-codex.md)).
+The subscription checks were not run and wait on the owner's sign-in; see the [Phase 0 exit note](../trials/phase-0-exit.md#owner-decisions).

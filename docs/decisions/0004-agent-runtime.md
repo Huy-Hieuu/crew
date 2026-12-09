@@ -44,3 +44,8 @@ The Chief runs on the same backends as the bots, and its only tools are the cont
 - A backend cannot run with its built-in tools off, or workspace tools prove clearly worse than the vendor's own tools for the work owners ask for.
 - A backend's resume proves unreliable in Phase 0 or Phase 2 of the [plan](../plan.md).
   It then declares `resume: false` and restarts from the brief with a summary of the recorded events.
+
+## Phase 0 result
+
+Claude Code is confirmed against a local model fixture by the [Claude Code trial](../trials/backend-claude-code.md); its subscription checks were not run and wait on the owner's sign-in.
+The Codex CLI failed the built-in tools check in the [Codex trial](../trials/backend-codex.md), so its fallback waits on the owner's decision; see the [Phase 0 exit note](../trials/phase-0-exit.md#owner-decisions).

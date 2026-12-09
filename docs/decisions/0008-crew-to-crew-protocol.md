@@ -43,3 +43,8 @@ The MVP uses `SendMessage` with immediate return and then polls `GetTask` with b
   The next steps are streaming and push notifications.
 - The official SDK lacks a needed call in the chosen language.
   The Crew Gateway then implements that call directly on the JSON-RPC binding.
+
+## Phase 0 result
+
+Confirmed by the [A2A trial](../trials/a2a.md): the official SDK covered every needed call, so no direct JSON-RPC fallback is needed.
+See the [Phase 0 exit note](../trials/phase-0-exit.md).

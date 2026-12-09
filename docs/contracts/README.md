@@ -13,7 +13,7 @@ No product code, OpenAPI document or design text changes here.
 | [execution-backend.ts](execution-backend.ts) | The Execution Backend interface and its TypeScript input and output types |
 | [examples/](examples/) | One accepted and one refused example per schema, using synthetic identifiers only |
 
-Run `npm run trial -w trials/contract-drafts`, `npm run typecheck` and `npm run check` from the repository root.
+The check was `npm run trial -w trials/contract-drafts`, run at the commit the [Phase 0 exit note](../trials/phase-0-exit.md#trial-code) names; P1-01 carries these drafts into `packages/contracts`.
 The trial imports the TypeScript draft, checks every example and every normalized event variant, and prints validation timings separately from schema compilation.
 These timings measure contract validation only, not system hand-off, gateway overhead or backend startup.
 P0-09 owns latency targets.

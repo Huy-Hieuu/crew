@@ -1484,11 +1484,11 @@ Each of these is settled by a phase of the [plan](plan.md), not by argument.
 
 | Question | Where it is settled |
 | --- | --- |
-| Do the event log and the job table on SQLite keep every invariant under the fault script, and how many concurrent runs can one writer serve? | Phase 0 |
-| How reliable is session resume after a sandbox is lost, for each backend? | Phases 0 and 2 |
-| Which SQLite driver? | Phase 0 |
-| How long do a cold start and a warm continuation take on each backend, and what linger time follows from that? | Phases 0 and 1 |
-| Can each CLI run with its built-in tools off and its model calls passing through the Model Gateway, with the login out of the model's reach? | Phase 0 |
+| Do the event log and the job table on SQLite keep every invariant under the fault script, and how many concurrent runs can one writer serve? | Phase 0. Yes: every invariant held through 200 kills per driver, and one writer kept up with 50 runs with FULL sync and 200 with NORMAL at the offered rate ([durability](trials/durability.md#verdict-and-driver)). |
+| How reliable is session resume after a sandbox is lost, for each backend? | Phases 0 and 2. Phase 0: both CLIs resumed a killed session in a new container against a fixture; the subscription check was not run ([Phase 0 exit](trials/phase-0-exit.md#verdicts)). |
+| Which SQLite driver? | Phase 0. `node:sqlite` ([durability](trials/durability.md#verdict-and-driver)). |
+| How long do a cold start and a warm continuation take on each backend, and what linger time follows from that? | Phases 0 and 1. Phase 0, fixture medians: Claude Code 5.4 s cold and 2.6 s warm, Codex 3.9 s cold and 0.6 s warm; Phase 2 fixes the linger time ([Phase 0 exit](trials/phase-0-exit.md#continuation-times)). |
+| Can each CLI run with its built-in tools off and its model calls passing through the Model Gateway, with the login out of the model's reach? | Phase 0. Claude Code yes against a fixture, Codex no because three MCP resource helpers stay offered; the subscription checks were not run ([Phase 0 exit](trials/phase-0-exit.md#owner-decisions)). |
 | How much work do the plans' limits allow: how many runs at once, and how much between resets? | Phases 0 and 8 |
 | Does the Model Gateway meet its overhead targets with routing, budget leases and call records on, and at what load does one process stop meeting them? | Phases 1, 4 and 8 |
 | Which search and embedding providers serve the first goal domain best, by measured latency and quality? | Phase 4 |

@@ -40,3 +40,8 @@ Trust is not the same as permission: each Peer Crew record carries a grant that 
   The next steps are signed Agent Cards and a registry for discovery.
 - An open network exists.
   Reputation and payments then become possible, and the payment standards to watch are [AP2](https://ap2-protocol.org/) and [x402](https://github.com/google-agentic-commerce/a2a-x402), which both have A2A extensions.
+
+## Phase 0 result
+
+The pinned-key token check is confirmed by the [A2A trial](../trials/a2a.md#authentication-and-version-handling); pairing itself is built in Phase 6.
+See the [Phase 0 exit note](../trials/phase-0-exit.md).
