@@ -1,0 +1,27 @@
+{
+  "name": "@crew/backend-claude-code",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@crew/contracts": "*"
+  },
+  "crew": {
+    "runtimes": [
+      {
+        "id": "claude-code",
+        "module": "./src/index.ts",
+        "export": "createClaudeCodeBackend",
+        "capabilities": {
+          "resume": true,
+          "interrupt": false,
+          "approvals": "gateway",
+          "usage": "events",
+          "messages": false
+        }
+      }
+    ]
+  }
+}

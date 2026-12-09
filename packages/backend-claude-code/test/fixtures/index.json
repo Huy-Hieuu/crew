@@ -1,0 +1,7 @@
+{
+  "success": { "exit_code": 0 },
+  "killed-mid-turn": { "exit_code": null },
+  "auth-failure": { "exit_code": 1 },
+  "usage-limit": { "exit_code": 1 },
+  "provider-error": { "exit_code": 1 }
+}
