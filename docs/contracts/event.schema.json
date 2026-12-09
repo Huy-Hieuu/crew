@@ -47,7 +47,7 @@
       "required": ["kind", "ref"],
       "properties": {
         "kind": {
-          "enum": ["owner", "supervisor", "agent_runner", "tool_gateway", "llm_gateway", "system"]
+          "enum": ["owner", "supervisor", "agent_runner", "tool_gateway", "model_gateway", "system"]
         },
         "ref": {
           "anyOf": [
@@ -762,11 +762,14 @@
         "payload": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["request_id", "model", "received_at"],
+          "required": ["request_id", "capability", "model", "received_at"],
           "properties": {
             "request_id": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            "capability": {
+              "enum": ["chat", "decision", "search", "embed"]
             },
             "model": {
               "anyOf": [
@@ -812,7 +815,7 @@
               "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
             },
             "usage": {
-              "$ref": "#/$defs/llm_usage"
+              "$ref": "#/$defs/model_call"
             }
           }
         },
@@ -1192,7 +1195,7 @@
         }
       }
     },
-    "llm_usage": {
+    "model_call": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1201,12 +1204,16 @@
         "run_id",
         "started_at",
         "ended_at",
+        "capability",
+        "provider",
         "model",
         "status",
         "input_tokens",
         "output_tokens",
         "cache_read_tokens",
         "cache_write_tokens",
+        "cost_usd",
+        "cache_hit",
         "offered_tools"
       ],
       "properties": {
@@ -1270,6 +1277,34 @@
               "type": "null"
             }
           ]
+        },
+        "capability": {
+          "enum": ["chat", "decision", "search", "embed"]
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cache_hit": {
+          "type": "boolean"
         },
         "offered_tools": {
           "type": "array",

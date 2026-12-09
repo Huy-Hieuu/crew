@@ -1,6 +1,6 @@
 # 0011 - Model payment: the owner's subscriptions, through the vendors' own CLIs
 
-Status: Accepted
+Status: Superseded by [0016](0016-model-gateway.md)
 
 ## Context
 

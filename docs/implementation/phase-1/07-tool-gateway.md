@@ -85,7 +85,7 @@ The Phase 1 tools:
 
 Vitest tests in `packages/tool-gateway/src/`, all passing:
 
-1. `auth.test.ts`: no token, a bad token and a token with `aud: 'llm'` are refused, and the recorder receives nothing.
+1. `auth.test.ts`: no token, a bad token and a token with `aud: 'model'` are refused, and the recorder receives nothing.
 2. `list-tools.test.ts`: the client sees exactly `web_fetch` and `artifact_write`.
 3. `record.test.ts`: an allowed call records `called` before the tool runs and `returned` after it, with `forwarded_at >= received_at`; a call to an unknown tool is recorded with `deny` and gets a typed error.
 4. `web-fetch.test.ts`: fetching the fixture site returns its text inside the envelope; a body over `maxBytes` is cut; `http://127.0.0.1`, `http://169.254.169.254`, a `file:` URL and a redirect to a private address are refused when not allowed.

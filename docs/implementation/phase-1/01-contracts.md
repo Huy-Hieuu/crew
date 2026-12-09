@@ -50,7 +50,7 @@ Where this brief and the drafts differ, the drafts win, and the pull request say
 Phase 1 event types (the minimum set; the drafts may name them differently):
 `crew.created`, `bot.created`, `task.created`, `task.state_changed`, `run.created`, `run.started`, `run.output`, `run.usage`, `run.tool_called`, `run.tool_returned`, `run.ended`, `artifact.stored`.
 The envelope is the one in [design 6.2](../../design.md#62-the-event-envelope) plus `at`.
-`actor.kind` is one of `owner`, `supervisor`, `bot`, `tool_gateway`, `llm_gateway` or `system`.
+`actor.kind` is one of `owner`, `supervisor`, `bot`, `tool_gateway`, `model_gateway` or `system`.
 
 The Task schema is [design 6.1](../../design.md#61-the-task-contract) plus `trace_id`, `created_at` and `updated_at`.
 `state`, `waiting_on` and `outcome` use the exact value lists of [design 5.2](../../design.md#52-task-lifecycle).
@@ -87,9 +87,9 @@ The measures object on `GET /tasks/{task}`:
 Run tokens (`@crew/run-token`):
 
 ```ts
-export interface RunTokenClaims { crew_id: string; run_id: string; incarnation: string; aud: 'llm' | 'sandbox'; exp: number }
+export interface RunTokenClaims { crew_id: string; run_id: string; incarnation: string; aud: 'model' | 'sandbox'; exp: number }
 export function issueRunToken(secret: Uint8Array, claims: RunTokenClaims): string
-export function verifyRunToken(secret: Uint8Array, token: string, expect: { aud: 'llm' | 'sandbox'; now: number }):
+export function verifyRunToken(secret: Uint8Array, token: string, expect: { aud: 'model' | 'sandbox'; now: number }):
   { ok: true; claims: RunTokenClaims } | { ok: false; reason: 'malformed' | 'bad_signature' | 'expired' | 'wrong_audience' }
 ```
 

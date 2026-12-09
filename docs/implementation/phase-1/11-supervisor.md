@@ -14,7 +14,7 @@ Recovery, stall timers and the Chief come in later phases.
 ## Read first
 
 - [Plan, Phase 1](../../plan.md#phase-1---one-task-end-to-end): acceptance criteria 1 and 7.
-- [Design 4.2](../../design.md#42-layers-and-components) (row 6), [4.4 Latency](../../design.md#44-latency) items 1, 2 and 6, and [5.2 Task lifecycle](../../design.md#52-task-lifecycle).
+- [Design 4.2](../../design.md#42-core-parts-and-front-ends) (core part 3), [4.4 Latency](../../design.md#44-latency) items 1, 2 and 6, and [5.2 Task lifecycle](../../design.md#52-task-lifecycle).
 - [Design 8 Failure modes](../../design.md#8-failure-modes-and-recovery): the rows about the provider, the login and the plan's limit, for the outcome mapping.
 - `packages/task-service` (P1-03), `packages/durable-runner` (P1-04), and the `SandboxProvider` and `RunSpec` types in `packages/contracts` (P1-01).
 
@@ -48,7 +48,7 @@ export interface SupervisorConfig {
   image: string                      // for example 'crew/agent-runner:dev'
   tokenSecret: Uint8Array
   runTokenTtlMs: number              // Phase 1: longer than the longest run; renewal comes in Phase 2
-  sandboxUrls: { llm: string; sandbox: string }   // as seen from inside the sandbox
+  sandboxUrls: { model: string; sandbox: string }   // as seen from inside the sandbox
   concurrencyCap: number             // from the Crew row
 }
 ```
@@ -60,7 +60,7 @@ The `task.start` handler (payload `{ task_id }`):
 2. If the task already has a run that has not ended: if the run has a sandbox, finish; if not (a crash after the run was created), continue from step 5 with that run.
 3. If the Crew already has `concurrencyCap` runs that have not ended, finish; `run.finish` starts the next task when a slot frees.
 4. Create the run with the Task Service (attempt 1, new incarnation).
-5. Write the run files: the `RunSpec`, a run token with `aud: 'sandbox'` and one with `aud: 'llm'`, all bound to this run and incarnation.
+5. Write the run files: the `RunSpec`, a run token with `aud: 'sandbox'` and one with `aud: 'model'`, all bound to this run and incarnation.
    They are readable by the sandbox user and, where the platform allows it, by no other user.
 6. Ensure the bot's volume and start the sandbox; record the sandbox ref on the run.
 7. If the sandbox cannot start, end the run with the Task Service (`endRun`) and the error class `sandbox_failed`, which maps to the task outcome `provider_error`.

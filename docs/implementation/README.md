@@ -89,7 +89,7 @@ Trial code never sets the structure of product code.
 | `packages/task-service` | The Task Service, the single write path | P1-03 |
 | `packages/durable-runner` | The Durable Runner | P1-04 |
 | `packages/sandbox-docker` | The Docker Sandbox Provider | P1-05 |
-| `packages/llm-gateway` | The LLM Gateway | P1-06 |
+| `packages/model-gateway` | The Model Gateway | P1-06 |
 | `packages/tool-gateway` | The Tool Gateway | P1-07 |
 | `packages/backend-claude-code` | The Claude Code Execution Backend | P1-08 |
 | `apps/agent-runner` | The Agent Runner and the sandbox image | P1-09 |
@@ -117,7 +117,7 @@ Trial code never sets the structure of product code.
 | P1-03 | [Task Service](phase-1/03-task-service.md) | P1-02 | 3 | - |
 | P1-04 | [Durable Runner](phase-1/04-durable-runner.md) | P1-02 | 3 | - |
 | P1-05 | [Docker Sandbox Provider](phase-1/05-sandbox-docker.md) | P1-01 | 2 | Docker |
-| P1-06 | [LLM Gateway](phase-1/06-llm-gateway.md) | P1-01 | 2 | - |
+| P1-06 | [Model Gateway](phase-1/06-model-gateway.md) | P1-01 | 2 | - |
 | P1-07 | [Tool Gateway](phase-1/07-tool-gateway.md) | P1-01 | 2 | - |
 | P1-08 | [Claude Code backend](phase-1/08-backend-claude-code.md) | P1-01 | 2 | Owner's Claude sign-in for the live test only |
 | P1-09 | [Agent Runner and sandbox image](phase-1/09-agent-runner.md) | P1-08 | 3 | Docker |
@@ -153,7 +153,7 @@ flowchart TB
     p103["P1-03 Task Service"]
     p104["P1-04 Durable Runner"]
     p105["P1-05 Docker Sandbox Provider"]
-    p106["P1-06 LLM Gateway"]
+    p106["P1-06 Model Gateway"]
     p107["P1-07 Tool Gateway"]
     p108["P1-08 Claude Code backend"]
     p109["P1-09 Agent Runner and image"]
@@ -233,7 +233,7 @@ sequenceDiagram
   participant Sandboxes as Sandbox Provider (P1-05)
   participant Agent as Agent Runner (P1-09)
   participant Edge as Sandbox listener (P1-07, P1-12)
-  participant LLM as LLM Gateway (P1-06)
+  participant Model as Model Gateway (P1-06)
   Owner->>API: POST /crews/{crew}/tasks
   API->>Tasks: createTask: event, row and job in one transaction
   Tasks-->>Runner: commit signal
@@ -241,7 +241,7 @@ sequenceDiagram
   Sup->>Tasks: create Run with an incarnation and run tokens
   Sup->>Sandboxes: start the sandbox on the bot's volume
   Sandboxes->>Agent: Claude Code backend (P1-08) runs the brief
-  Agent->>LLM: model calls, with the owner's login
+  Agent->>Model: model calls, with the owner's login
   Agent->>Edge: web_fetch, artifact_write (Tool Gateway)
   Edge->>Tasks: run.tool_called and run.tool_returned events
   Agent->>Edge: POST /runs/{run}/events in batches
@@ -251,5 +251,5 @@ sequenceDiagram
   Owner->>API: GET /tasks/{task} and the event stream, shown by the Console (P1-13)
 ```
 
-The sandbox reaches exactly two addresses: the LLM Gateway listener, and the sandbox listener that serves the Tool Gateway and the run event reports.
+The sandbox reaches exactly two addresses: the Model Gateway listener, and the sandbox listener that serves the Tool Gateway and the run event reports.
 The owner-facing Crew API listens on loopback only.

@@ -87,7 +87,7 @@ export interface RunSpec {
   brief: TaskBrief
   volume_ref: string
   workspace_path: string
-  llm_gateway_url: string
+  model_gateway_url: string
   tool_gateway_url: string
   max_turns: number
 }

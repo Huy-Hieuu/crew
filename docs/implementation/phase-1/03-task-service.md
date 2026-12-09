@@ -14,7 +14,7 @@ Also build the consistency check behind Phase 1 acceptance criterion 3.
 ## Read first
 
 - [Plan, Phase 1](../../plan.md#phase-1---one-task-end-to-end), acceptance criteria 1, 3 and 6.
-- [Design 4.2](../../design.md#42-layers-and-components) (row 5) and [4.3 Rules that hold everywhere](../../design.md#43-rules-that-hold-everywhere), rules 1 to 4.
+- [Design 4.2](../../design.md#42-core-parts-and-front-ends) (core part 2) and [4.3 Rules that hold everywhere](../../design.md#43-rules-that-hold-everywhere), rules 1 to 4.
 - [Design 5.2 Task lifecycle](../../design.md#52-task-lifecycle), [6.1](../../design.md#61-the-task-contract) and [6.2](../../design.md#62-the-event-envelope).
 - `packages/contracts` (P1-01) and `packages/storage` (P1-02).
 

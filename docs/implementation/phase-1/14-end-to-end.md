@@ -41,7 +41,7 @@ Two modes, chosen by `CREW_E2E_MODEL`:
 
 | Mode | Model | Where |
 | --- | --- | --- |
-| `stand-in` (default) | the `research-one-page` script of `@crew/testkit`, as the LLM Gateway's upstream | CI and any machine |
+| `stand-in` (default) | the `research-one-page` script of `@crew/testkit`, as the Model Gateway's upstream | CI and any machine |
 | `live` | the vendor, with the owner's Claude Code login | the owner's machine only |
 
 The scenario:
@@ -56,10 +56,10 @@ The scenario:
 1. **AC1:** the task is `completed`, it has the artifact `comparison.md` whose content is readable through `GET /artifacts/{artifact}/content`, and it has a result.
 2. **AC2:** the open Console page showed each state change and each run event as it happened, without a reload; after a reload it shows the same rows in the same order.
 3. **AC3:** `checkConsistency` reports no violation: no Task or Run state change without its Event, no gap in `seq`.
-4. **AC4:** the run's usage, from its `run.usage` events, equals the sum of the LLM Gateway's `llm_usage` rows for the run, field by field.
+4. **AC4:** the run's usage, from its `run.usage` events, equals the sum of the Model Gateway's `model_calls` rows for the run, field by field.
    In stand-in mode, both also equal the stand-in model's own totals.
-5. **AC5:** the probe, started through the Sandbox Provider with the same spec as a run but the probe as its command, reaches the LLM Gateway and the sandbox listener and fails to reach `1.1.1.1:443`, `8.8.8.8:53`, the owner listener's port on the host, and `example.com`.
-   Every model request recorded by the LLM Gateway offered only the Tool Gateway's tools (`offered_tools`) and none of the CLI's built-in tools.
+5. **AC5:** the probe, started through the Sandbox Provider with the same spec as a run but the probe as its command, reaches the Model Gateway and the sandbox listener and fails to reach `1.1.1.1:443`, `8.8.8.8:53`, the owner listener's port on the host, and `example.com`.
+   Every model request recorded by the Model Gateway offered only the Tool Gateway's tools (`offered_tools`) and none of the CLI's built-in tools.
 6. **AC6:** every tool call the model made has a `run.tool_called` and a `run.tool_returned` event; in stand-in mode there are exactly the script's two calls.
 7. **AC7:** `handoff_ms` and every tool call's `overhead_ms` from `GET /tasks/{task}` are within `latency-targets.json`.
 8. **Idempotency:** repeating the `POST` with the same key returns the same task and starts no second run.

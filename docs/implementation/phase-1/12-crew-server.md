@@ -14,7 +14,7 @@ It needs no database service and no API key.
 ## Read first
 
 - [Plan, Phase 1](../../plan.md#phase-1---one-task-end-to-end): the deliverable "a stack that starts with one command" and acceptance criteria 1 to 7.
-- [Design 4.2](../../design.md#42-layers-and-components): in the MVP, components are modules of one server process.
+- [Design 4.2](../../design.md#42-core-parts-and-front-ends): in the MVP, the six core parts are modules of one server process.
 - [Design 6.10 The Crew API](../../design.md#610-the-crew-api) and [10 Observability](../../design.md#10-observability): the event stream is always served from the Event table.
 - [Design 4.4 Latency](../../design.md#44-latency): hand-off time and tool overhead.
 - `packages/contracts/openapi/crew-api.yaml` (P1-01) and every Phase 1 package.
@@ -46,7 +46,7 @@ Configuration (environment variables):
 | `CREW_HOME` | `~/.crew` | The home directory: Crews, run files, the server secret, the login directory |
 | `CREW_API_PORT` | `4400` | Owner listener, bound to `127.0.0.1` only |
 | `CREW_SANDBOX_PORT` | `4401` | Sandbox listener: the Tool Gateway at `/mcp` and `POST /runs/{run}/events` |
-| `CREW_LLM_PORT` | `4402` | LLM Gateway listener |
+| `CREW_MODEL_PORT` | `4402` | Model Gateway listener |
 | `CREW_ANTHROPIC_UPSTREAM` | `https://api.anthropic.com` | Tests point it at the stand-in model |
 | `CREW_IMAGE` | `crew/agent-runner:dev` | The sandbox image |
 | `CREW_BOT_MODEL` | the model named in the trial note | The default bot's model |
@@ -66,7 +66,7 @@ Wiring:
 | --- | --- |
 | Tool Gateway `ToolCallRecorder` | `TaskService.recordToolCall` and `recordToolReturn` |
 | Tool Gateway `ArtifactSink` | `TaskService.storeArtifact`, for the run's task |
-| LLM Gateway `UsageSink` | the `llm_usage` table, in its own transaction |
+| Model Gateway `CallSink` | the `model_calls` table, in its own transaction |
 | `store.onCommit` | the Durable Runner and the event stream |
 | Durable Runner | the Supervisor's handlers |
 
@@ -79,7 +79,7 @@ Request bodies are checked with the contract validators, and errors are JSON `{ 
   Each commit signal only triggers a read of the Event table; the stream never holds a second copy.
 - `POST /runs/{run}/events` checks the run token (`aud: 'sandbox'`) and that its `run_id` matches the path, then calls `acceptRunReport`, and answers 200, 401, 403, 409 (stale incarnation) or 410 (run ended).
 - `GET /tasks/{task}` returns the task with its runs, events, artifacts and measures:
-  `handoff_ms` is the first `llm_usage.started_at` of the task's run minus the `at` of its `task.created` event (a Phase 1 task is ready when it is created);
+  `handoff_ms` is the first `model_calls.started_at` of the task's run minus the `at` of its `task.created` event (a Phase 1 task is ready when it is created);
   each tool call's `overhead_ms` is `forwarded_at - received_at` from its `run.tool_called` event.
 
 One command:
@@ -103,7 +103,7 @@ Vitest tests, all passing:
 
 1. `api-tasks.test.ts`: create, repeat with the same key, read and list a task; a body that fails the schema gets 400 with the validator's message; an unknown Crew gets 404.
 2. `api-events.test.ts`: paging with `after`; the stream sends events as they commit, and a client that reconnects with `Last-Event-ID` receives every later event once and in order.
-3. `api-report.test.ts`: a report without a token, with a token for another run, with an `aud: 'llm'` token, and with a stale incarnation get 401, 403, 401 and 409; a good report is accepted.
+3. `api-report.test.ts`: a report without a token, with a token for another run, with an `aud: 'model'` token, and with a stale incarnation get 401, 403, 401 and 409; a good report is accepted.
 4. `measures.test.ts`: from a scripted set of events and usage rows, the hand-off time and tool overheads are computed exactly.
 5. `bootstrap.test.ts`: starting twice creates one secret file with mode `0600`, one Crew and one bot.
 6. `server.docker.test.ts`: with Docker and the stand-in model, one task created through the API reaches `completed` with the artifact `comparison.md` and a result, and the sandbox is gone afterwards.
