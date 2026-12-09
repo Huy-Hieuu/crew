@@ -20,8 +20,8 @@ How records are added and changed is in [CONTRIBUTING.md](../../CONTRIBUTING.md)
 | [0012](0012-language.md) | Language: TypeScript | Accepted |
 | [0013](0013-first-goal-domain.md) | First goal domain: research that ends in a document | Accepted |
 | [0014](0014-storage.md) | Storage: SQLite and plain files | Accepted |
-| [0015](0015-small-core-and-extensions.md) | A small core, and everything else an extension | Proposed - default, awaiting owner confirmation |
-| [0016](0016-model-gateway.md) | Model Gateway: one thin gateway for every model-like call | Proposed - default, awaiting owner confirmation |
+| [0015](0015-small-core-and-extensions.md) | A small core, and everything else an extension | Accepted |
+| [0016](0016-model-gateway.md) | Model Gateway: one thin gateway for every model-like call | Accepted |
 
 Records 0001 to 0014 were accepted, and 0006 and 0011 are now superseded.
 A record added later as proposed is the working default: the design and the plan are written against it until the project owner confirms or replaces it.

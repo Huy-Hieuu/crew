@@ -190,8 +190,8 @@ Only the Console prototype has code so far.
 | Storage | SQLite, one database file per Crew, with plain files for large content | [Accepted](docs/decisions/0014-storage.md) |
 | Durable execution | An append-only event log, explicit state machines and a small job table | [Accepted](docs/decisions/0003-durable-execution.md) |
 | Agent runtime | Claude Code and the Codex CLI in headless mode, behind one backend interface | [Accepted](docs/decisions/0004-agent-runtime.md) |
-| Core and extensions | Six core parts and five extension points; everything else is a package | [Proposed](docs/decisions/0015-small-core-and-extensions.md) |
-| Model access | One Model Gateway: the owner's subscriptions through the vendors' CLIs, and API keys held only by the gateway for decision, search, embedding and API model calls | [Proposed](docs/decisions/0016-model-gateway.md) |
+| Core and extensions | Six core parts and five extension points; everything else is a package | [Accepted](docs/decisions/0015-small-core-and-extensions.md) |
+| Model access | One Model Gateway: the owner's subscriptions through the vendors' CLIs, and API keys held only by the gateway for decision, search, embedding and API model calls | [Accepted](docs/decisions/0016-model-gateway.md) |
 | Sandbox | A hardened Docker container per run, a volume per bot, and a separate workspace container | [Accepted](docs/decisions/0005-sandbox.md) |
 | Tools | [MCP](https://github.com/modelcontextprotocol/modelcontextprotocol) servers behind the Tool Gateway | [Design](docs/design.md) |
 | Crew to Crew | A2A 1.0, explicit pairing, pinned keys and short-lived signed tokens | [Accepted](docs/decisions/0008-crew-to-crew-protocol.md) |
@@ -216,8 +216,7 @@ A phase is finished when its exit gate is met, and every acceptance criterion is
 | 8. The complete MVP | One interface shows everything, and the whole scenario runs as one proven test. | Planned |
 
 Phases 5, 6 and 7 do not depend on each other.
-Decision records 0001 to 0014 were accepted, and 0006 and 0011 are now superseded.
-[0015](docs/decisions/0015-small-core-and-extensions.md) (a small core with packages) and [0016](docs/decisions/0016-model-gateway.md) (the Model Gateway) are proposed and wait for the owner's confirmation.
+Decision records 0001 to 0016 are accepted; 0006 and 0011 are superseded by [0015](docs/decisions/0015-small-core-and-extensions.md) (a small core with packages) and [0016](docs/decisions/0016-model-gateway.md) (the Model Gateway).
 
 ## Product principles
 

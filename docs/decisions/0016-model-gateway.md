@@ -1,6 +1,6 @@
 # 0016 - Model Gateway: one thin gateway for every model-like call
 
-Status: Proposed - default, awaiting owner confirmation
+Status: Accepted
 
 Supersedes: [0011](0011-model-payment.md).
 

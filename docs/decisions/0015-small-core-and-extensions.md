@@ -1,6 +1,6 @@
 # 0015 - A small core, and everything else an extension
 
-Status: Proposed - default, awaiting owner confirmation
+Status: Accepted
 
 Supersedes: [0006](0006-workflow-representation.md).
 
