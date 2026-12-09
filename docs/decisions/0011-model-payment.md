@@ -64,3 +64,8 @@ What the vendors say today, to be checked again before each phase that depends o
 - The plan's limits keep a Crew from finishing ordinary goals.
 - A hosted service for other people becomes a target.
   The API key option is then added beside subscription logins.
+
+## Phase 0 result
+
+The [vendor terms note](../trials/vendor-terms.md) records what each vendor says today, and changes no decision.
+The subscription checks of the backend trials were not run and wait on the owner's sign-in; see the [Phase 0 exit note](../trials/phase-0-exit.md#owner-decisions).

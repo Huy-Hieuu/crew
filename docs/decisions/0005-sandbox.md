@@ -44,3 +44,8 @@ Each bot has its own volume for its session files and its workspace files.
 - The server hosts Crews of people who do not trust each other.
   The next steps are the gVisor runtime for the same containers, then a microVM provider.
 - The backend trial in Phase 0 of the [plan](../plan.md) shows that a backend cannot run with the network closed except to the gateways, or cannot run with its built-in tools off.
+
+## Phase 0 result
+
+Confirmed by the [harness trial](../trials/backend-harness.md) and both backend trials on Docker Desktop: the hardened container reaches only the two gateway addresses through a fixed-port relay.
+See the [Phase 0 exit note](../trials/phase-0-exit.md).

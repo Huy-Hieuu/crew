@@ -56,3 +56,8 @@ Three reasons:
 - The Phase 0 durability trial fails for this design.
 - A measured need for fan-out or throughput appears that the queue cannot meet.
   The next step is then Temporal behind the Durable Runner interface, for Workflow Bot execution only.
+
+## Phase 0 result
+
+Confirmed by the [durability trial](../trials/durability.md): through 200 SIGKILLs per driver, a four-hour wait and a handler change, every invariant held, and a commit wakes the job in 1.034 ms at p95.
+See the [Phase 0 exit note](../trials/phase-0-exit.md).

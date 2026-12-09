@@ -1,0 +1,8 @@
+{
+  "source": "docs/trials/phase-0-exit.md",
+  "targets": {
+    "handoff_ms": { "p95": 11000, "max": 15000 },
+    "tool_overhead_ms": { "p95": 10, "max": 25 },
+    "model_gateway_overhead_ms": { "p95": 2, "max": 5 }
+  }
+}

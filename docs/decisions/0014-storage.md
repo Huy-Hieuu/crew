@@ -59,3 +59,8 @@ The project owner made this choice.
 - One Crew must be served by several server processes at once, for availability or for load.
 
 The next step in each case is Postgres with a Postgres job queue behind the same storage interface, and the project owner decides it.
+
+## Phase 0 result
+
+Confirmed by the [durability trial](../trials/durability.md): SQLite kept every invariant, and the driver is `node:sqlite`.
+See the [Phase 0 exit note](../trials/phase-0-exit.md).
