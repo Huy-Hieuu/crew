@@ -1,0 +1,384 @@
+openapi: 3.1.0
+info:
+  title: Crew API
+  version: 0.1.0-phase1
+  description: >-
+    The Phase 1 calls of the Crew API (design 6.10).
+    These contracts are provisional until Phase 3.
+    Owner calls are served on the loopback listener; POST /runs/{run}/events is served on the sandbox listener.
+    JSON on the wire uses snake_case; every error answer has the body `{ "error": { "code", "message" } }`.
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+servers:
+  - url: http://127.0.0.1
+    description: Owner listener, loopback only.
+tags:
+  - name: owner
+  - name: sandbox
+paths:
+  /crews/{crew}/tasks:
+    parameters:
+      - $ref: '#/components/parameters/CrewId'
+    post:
+      tags: [owner]
+      operationId: createTask
+      summary: Create a task by hand, assigned to a bot (provisional).
+      description: >-
+        Provisional Phase 1 call that design 6.10 does not list: the owner creates tasks by hand because the Chief does not exist yet.
+        It is replaced by POST /crews/{crew}/goals once the Chief exists.
+        A repeat with the same Idempotency-Key returns the first task with status 200 and writes nothing.
+      x-crew-provisional: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/task.schema.json#/$defs/new_task'
+      responses:
+        '201':
+          description: The task was created.
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/task.schema.json'
+        '200':
+          description: The Idempotency-Key was seen before; this is the first task.
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/task.schema.json'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    get:
+      tags: [owner]
+      operationId: listTasks
+      summary: List tasks, newest first, with a cursor.
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The next_cursor of the previous page; omit for the newest tasks.
+          schema:
+            type: string
+            minLength: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: One page of tasks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tasks/{task}:
+    parameters:
+      - name: task
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      tags: [owner]
+      operationId: getTask
+      summary: One task with its runs, events, artifacts and measures.
+      responses:
+        '200':
+          description: The task view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskView'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /crews/{crew}/events:
+    parameters:
+      - $ref: '#/components/parameters/CrewId'
+    get:
+      tags: [owner]
+      operationId: listEvents
+      summary: Events after a sequence number, as a JSON page or a server-sent event stream.
+      description: >-
+        The stream is always served from the Event table; a live connection is only a faster way to read it.
+        With `Accept: text/event-stream` each event is sent as one SSE message whose `id` is its seq and whose `data` is the Event JSON;
+        a client that reconnects with `Last-Event-ID` resumes after it, and a comment line is sent every 15 seconds.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: Return events whose seq is greater than this; 0 reads from the start.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          description: JSON page size; ignored by the stream.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 200
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: Stream only; takes precedence over `after` when a client reconnects.
+          schema:
+            type: string
+            pattern: '^[0-9]+$'
+      responses:
+        '200':
+          description: Events in seq order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+            text/event-stream:
+              schema:
+                type: string
+                description: 'Server-sent events: `id: <seq>`, `data: <Event JSON>`, and `: keep-alive` comment lines.'
+              x-crew-item-schema:
+                $ref: '../schemas/event.schema.json'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /artifacts/{artifact}/content:
+    parameters:
+      - name: artifact
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      tags: [owner]
+      operationId: getArtifactContent
+      summary: The artifact's bytes with its media type.
+      responses:
+        '200':
+          description: The bytes; Content-Type is the artifact's media_type.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+          content:
+            '*/*':
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /runs/{run}/events:
+    servers:
+      - url: http://sandbox-gateway
+        description: Sandbox listener, reachable only from sandboxes.
+    parameters:
+      - name: run
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      tags: [sandbox]
+      operationId: reportRunEvents
+      summary: The Agent Runner's event report, with a run token.
+      description: >-
+        The run token must have aud `sandbox` and the run_id of the path.
+        The batch commits atomically; an exact repeat of accepted local_seq values is acknowledged and appends nothing.
+        An empty events array is a heartbeat.
+      security:
+        - runToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/run-event-report.schema.json'
+      responses:
+        '200':
+          description: The batch was accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunReportAccepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Stale incarnation; nothing was written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: The run has ended; nothing was written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    runToken:
+      type: http
+      scheme: bearer
+      bearerFormat: crt1
+      description: A run token from @crew/run-token with aud `sandbox`.
+  parameters:
+    CrewId:
+      name: crew
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-chosen key; the same key returns the first result and writes nothing.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+  responses:
+    BadRequest:
+      description: The request failed validation; message lists the contract validator errors.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing, malformed, expired or wrong-audience run token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: The run token belongs to another run.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: No such Crew, task or artifact.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Id:
+      type: string
+      pattern: '^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$'
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              enum: [bad_request, unauthorized, forbidden, not_found, conflict, stale_incarnation, gone, internal]
+            message:
+              type: string
+    TaskPage:
+      type: object
+      additionalProperties: false
+      required: [tasks, next_cursor]
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: '../schemas/task.schema.json'
+        next_cursor:
+          type: [string, 'null']
+          description: Opaque cursor of the next older page, or null on the last page.
+    EventPage:
+      type: object
+      additionalProperties: false
+      required: [events, next_after]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '../schemas/event.schema.json'
+        next_after:
+          type: integer
+          minimum: 0
+          description: The seq of the last event returned, or the request's `after` when the page is empty.
+    ToolCallMeasure:
+      type: object
+      additionalProperties: false
+      required: [call_id, tool, overhead_ms]
+      properties:
+        call_id:
+          type: string
+        tool:
+          type: string
+        overhead_ms:
+          type: number
+          minimum: 0
+          description: forwarded_at minus received_at of the Tool Gateway records.
+    TaskMeasures:
+      type: object
+      additionalProperties: false
+      required: [handoff_ms, tool_calls]
+      properties:
+        handoff_ms:
+          type: [number, 'null']
+          description: First model call of the task's run minus the at of its task.created event; null before the first model call.
+        tool_calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolCallMeasure'
+    TaskView:
+      type: object
+      additionalProperties: false
+      required: [task, runs, events, artifacts, measures]
+      properties:
+        task:
+          $ref: '../schemas/task.schema.json'
+        runs:
+          type: array
+          items:
+            $ref: '../schemas/run.schema.json'
+        events:
+          type: array
+          items:
+            $ref: '../schemas/event.schema.json'
+        artifacts:
+          type: array
+          items:
+            $ref: '../schemas/artifact.schema.json'
+        measures:
+          $ref: '#/components/schemas/TaskMeasures'
+    RunReportAccepted:
+      type: object
+      additionalProperties: false
+      required: [accepted, duplicates]
+      properties:
+        accepted:
+          type: integer
+          minimum: 0
+          description: Events newly accepted from this batch.
+        duplicates:
+          type: integer
+          minimum: 0
+          description: Events already accepted earlier, acknowledged without a write.

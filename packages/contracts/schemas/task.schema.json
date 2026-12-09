@@ -1,0 +1,429 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crew.invalid/contracts/task.schema.json",
+  "title": "Task",
+  "description": "The Task contract (design 6.1), with state-dependent wait, outcome and result fields (design 5.2). trace_id, created_at and updated_at are present on stored Task rows and API responses and absent from event payload snapshots, where the envelope supplies them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "crew_id",
+    "root_id",
+    "parent_id",
+    "origin",
+    "assignee_bot_id",
+    "title",
+    "intent",
+    "spec",
+    "inputs",
+    "done_when",
+    "authority",
+    "depends_on",
+    "idempotency_key",
+    "state",
+    "waiting_on",
+    "outcome",
+    "result"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "crew_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "root_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "parent_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref"],
+      "properties": {
+        "kind": {
+          "enum": ["owner", "chief", "bot", "trigger", "peer"]
+        },
+        "ref": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      }
+    },
+    "assignee_bot_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "intent": {
+      "type": "string",
+      "minLength": 1
+    },
+    "spec": {
+      "type": "string",
+      "minLength": 1
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/input"
+      }
+    },
+    "done_when": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/done_check"
+      }
+    },
+    "authority": {
+      "$ref": "#/$defs/authority"
+    },
+    "depends_on": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+      }
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "state": {
+      "$ref": "#/$defs/state"
+    },
+    "waiting_on": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/waiting_on"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/outcome"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/result"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "trace_id": {
+      "$ref": "#/$defs/id"
+    },
+    "created_at": {
+      "$ref": "#/$defs/at"
+    },
+    "updated_at": {
+      "$ref": "#/$defs/at"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "waiting"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "waiting_on": {
+            "$ref": "#/$defs/waiting_on"
+          }
+        },
+        "type": "object"
+      },
+      "else": {
+        "properties": {
+          "waiting_on": {
+            "type": "null"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "failed"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "outcome": {
+            "$ref": "#/$defs/outcome"
+          }
+        },
+        "type": "object"
+      },
+      "else": {
+        "properties": {
+          "outcome": {
+            "type": "null"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "completed"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/result"
+          }
+        },
+        "type": "object"
+      },
+      "else": {
+        "properties": {
+          "result": {
+            "type": "null"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "$defs": {
+    "state": {
+      "title": "TaskState",
+      "enum": ["queued", "running", "waiting", "completed", "failed", "canceled", "rejected"]
+    },
+    "waiting_on": {
+      "title": "WaitingOn",
+      "enum": ["owner_approval", "owner_input", "requester_input", "subtasks", "peer", "budget", "quota", "timer"]
+    },
+    "outcome": {
+      "title": "Outcome",
+      "enum": ["stalled", "interrupted", "budget", "provider_error", "denied", "expired", "checks_failed"]
+    },
+    "result": {
+      "title": "Result",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "artifact_ids"],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+          }
+        }
+      }
+    },
+    "input": {
+      "title": "TaskInput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_id"],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        }
+      }
+    },
+    "done_check": {
+      "title": "DoneCheck",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["check", "name"],
+          "properties": {
+            "check": {
+              "const": "artifact_exists"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["check", "artifact_id", "schema_artifact_id"],
+          "properties": {
+            "check": {
+              "const": "schema_validates"
+            },
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            },
+            "schema_artifact_id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["check", "argv"],
+          "properties": {
+            "check": {
+              "const": "command_exits_zero"
+            },
+            "argv": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["check", "text"],
+          "properties": {
+            "check": {
+              "const": "statement"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "authority": {
+      "title": "Authority",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tools", "token_cap", "may_delegate"],
+      "properties": {
+        "tools": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "token_cap": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "may_delegate": {
+          "type": "boolean"
+        }
+      }
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "new_task": {
+      "title": "NewTask",
+      "description": "The body of POST /crews/{crew}/tasks: what the owner sends to create a task by hand (provisional, Phase 1). The Task Service fills id, crew_id, root_id, parent_id, origin, idempotency_key (from the Idempotency-Key header), state and the timestamps.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assignee_bot_id", "title", "intent", "spec", "inputs", "done_when", "authority"],
+      "properties": {
+        "assignee_bot_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "intent": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spec": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/input"
+          }
+        },
+        "done_when": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/done_check"
+          }
+        },
+        "authority": {
+          "$ref": "#/$defs/authority"
+        },
+        "depends_on": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$"
+          }
+        }
+      }
+    }
+  }
+}
