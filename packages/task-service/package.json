@@ -1,0 +1,12 @@
+{
+  "name": "@crew/task-service",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@crew/contracts": "*",
+    "@crew/storage": "*"
+  }
+}
