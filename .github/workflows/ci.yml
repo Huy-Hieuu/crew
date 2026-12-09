@@ -18,5 +18,7 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      # The Claude Code CLI version pinned in docs/trials/backend-claude-code.md, for packages/testkit/src/claude-cli.test.ts.
+      - run: npm install --global @anthropic-ai/claude-code@2.1.337
       - run: npm run check
       - run: npm run check:boundaries
