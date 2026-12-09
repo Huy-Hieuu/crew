@@ -1,0 +1,11 @@
+{
+  "name": "@crew/durable-runner",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@crew/storage": "*"
+  }
+}
