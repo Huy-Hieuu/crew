@@ -1,0 +1,11 @@
+{
+  "name": "@crew/storage",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@crew/contracts": "*"
+  }
+}
