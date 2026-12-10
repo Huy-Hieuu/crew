@@ -131,7 +131,10 @@ export function createDurableRunner(store: CrewStore, opts: RunnerOptions): Dura
         else controller.abort(new Error('durable-runner: lease lost'))
       },
     }
-    const run = (async () => {
+    // Registered before the handler starts, so a handler that settles synchronously still leaves its entry.
+    const { promise: settled, resolve: settle } = Promise.withResolvers<void>()
+    running.set(job.id, settled)
+    void (async () => {
       let error: unknown = null
       let ok = false
       try {
@@ -140,7 +143,10 @@ export function createDurableRunner(store: CrewStore, opts: RunnerOptions): Dura
       } catch (err) {
         error = err
       }
-      if (leaseTimer !== null) clearTimeout(leaseTimer)
+      clearTimeout(leaseTimer ?? undefined)
+      // The handler is done. Leave `running` before the write below: its commit wakes the runner, and a retry that is
+      // already due must be launched by that wake, not claimed and skipped as still running.
+      if (running.get(job.id) === settled) running.delete(job.id)
       // A lost lease belongs to someone else now: write nothing.
       if (controller.signal.aborted) return
       try {
@@ -159,10 +165,9 @@ export function createDurableRunner(store: CrewStore, opts: RunnerOptions): Dura
         // The lease moved to another owner between the handler's end and this write; that owner settles the job.
       }
     })().finally(() => {
-      running.delete(job.id)
+      settle()
       wake()
     })
-    running.set(job.id, run)
   }
 
   return {
