@@ -10,7 +10,8 @@
     "packages/*",
     "apps/agent-runner",
     "apps/server",
-    "apps/console"
+    "apps/console",
+    "tests/e2e"
   ],
   "scripts": {
     "start": "npm run start -w apps/server",
@@ -19,6 +20,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json && tsc -b apps/console",
     "test": "vitest run",
+    "test:e2e": "npm run test:e2e -w tests/e2e",
     "check:boundaries": "node scripts/check-boundaries.ts",
     "build": "npm run build -w apps/console",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"

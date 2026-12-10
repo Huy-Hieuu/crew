@@ -22,3 +22,34 @@ jobs:
       - run: npm install --global @anthropic-ai/claude-code@2.1.337
       - run: npm run check
       - run: npm run check:boundaries
+
+  # The Phase 1 end-to-end test (tests/e2e) against the stand-in model, with Docker and the real sandbox image.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CREW_E2E_ARTIFACTS: ${{ github.workspace }}/e2e-artifacts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run image:build -w apps/agent-runner
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-server-logs-and-trace
+          path: |
+            e2e-artifacts/*/server.log
+            e2e-artifacts/console/playwright-trace.zip
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: console-screenshots
+          path: e2e-artifacts/screenshots/
+          if-no-files-found: warn

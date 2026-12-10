@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import { scriptMarker } from './scripts.ts'
 import { startStandInModel, type StandInModel } from './stand-in-model.ts'
 
 let model: StandInModel
@@ -42,4 +43,28 @@ test('fail-provider-error still answers side requests', async () => {
   })
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({ type: 'message', stop_reason: 'end_turn' })
+})
+
+test('a prompt with the fail-provider-error marker fails on a model started with another script', async () => {
+  const research = await startStandInModel({ script: 'research-one-page' })
+  try {
+    const ask = (content: string) =>
+      fetch(`${research.url}/v1/messages`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': 'placeholder' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1024,
+          tools: [{ name: 'mcp__crew__web_fetch' }],
+          messages: [{ role: 'user', content }],
+        }),
+      })
+    const failed = await ask(`${scriptMarker('fail-provider-error')} Read http://127.0.0.1:4100/vendor-a`)
+    expect(failed.status).toBe(529)
+    const played = await ask('Read http://127.0.0.1:4100/vendor-a')
+    expect(played.status).toBe(200)
+    expect(await played.json()).toMatchObject({ type: 'message', stop_reason: 'tool_use' })
+  } finally {
+    await research.close()
+  }
 })

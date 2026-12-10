@@ -126,3 +126,20 @@ export const scripts: Readonly<Record<ScriptName, (request: ScriptRequest) => Sc
   'research-one-page': researchOnePage,
   'fail-provider-error': failProviderError,
 }
+
+/**
+ * Put in a task's prompt, it makes the stand-in model play the named script for that conversation, whatever script it
+ * was started with. One stand-in model can then serve a passing task and a failing task of the same Crew server.
+ */
+export function scriptMarker(name: ScriptName): string {
+  return `[stand-in-script: ${name}]`
+}
+
+/** The script a marker in the conversation's user texts names, or null when there is none. */
+export function markedScript(messages: RequestMessage[]): ScriptName | null {
+  const texts = userTexts(messages)
+  for (const name of Object.keys(scripts) as ScriptName[]) {
+    if (texts.some((text) => text.includes(scriptMarker(name)))) return name
+  }
+  return null
+}
