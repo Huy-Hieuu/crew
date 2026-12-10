@@ -8,6 +8,7 @@ import { openCrewStore } from '@crew/storage'
 import type { CrewStore } from '@crew/storage'
 import { createTaskService } from './service.ts'
 import type { TaskService } from './service.ts'
+import type { ModelCallRecord } from './model-calls.ts'
 import type { Actor } from './shared.ts'
 
 export const CREW_ID = 'crew_1'
@@ -124,4 +125,25 @@ export function count(db: DatabaseSync, table: string): number {
 export function dump(db: DatabaseSync): string {
   const tables = ['crews', 'bots', 'tasks', 'runs', 'events', 'artifacts', 'jobs']
   return JSON.stringify(tables.map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()))
+}
+
+/** A finished Model Gateway call of the run, as the gateway's sink reports it. */
+export function modelCall(runId: string): ModelCallRecord {
+  return {
+    crew_id: CREW_ID,
+    run_id: runId,
+    started_at: Date.UTC(2026, 0, 1, 0, 0, 0, 10),
+    ended_at: Date.UTC(2026, 0, 1, 0, 0, 1, 0),
+    capability: 'chat',
+    provider: 'anthropic',
+    model: 'claude-sonnet-4-6',
+    status: 200,
+    input_tokens: 25,
+    output_tokens: 7,
+    cache_read_tokens: 300,
+    cache_write_tokens: 40,
+    cost_usd: null,
+    cache_hit: false,
+    offered_tools: ['mcp__crew__web_fetch', 'mcp__crew__artifact_write'],
+  }
 }

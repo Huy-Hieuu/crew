@@ -3,6 +3,7 @@ export type { ActiveRun, NewBot, NewCrew, StoreArtifactInput, TaskService } from
 export type { ReportResult } from './runs.ts'
 export { contractCallId } from './tools.ts'
 export type { ToolCallRecord, ToolReturnRecord } from './tools.ts'
+export type { ModelCallRecord } from './model-calls.ts'
 export { checkConsistency } from './consistency.ts'
 export type { ConsistencyReport, Violation, ViolationKind } from './consistency.ts'
 export { JOB_MAX_ATTEMPTS, RUN_FINISH_JOB, TASK_START_JOB, TaskServiceError } from './shared.ts'
