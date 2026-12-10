@@ -225,16 +225,16 @@
   color: var(--text-soft);
 }
 
-/* A hollow square, like a step still to come. */
+/* A neutral dot: Phase 1 does not evaluate the checks, so the mark must not read as done or not done. */
 .tchecks li::before {
   content: '';
   position: absolute;
-  left: 0;
-  top: 6px;
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 2px;
+  left: 3px;
+  top: 8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--line-strong);
 }
 
 .tusage {
