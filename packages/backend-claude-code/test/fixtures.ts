@@ -40,7 +40,7 @@ export function parseLines(lines: string[], exit: ProcessExit): RunEvent[] {
   const parser = createParser({
     sessionId: FIXTURE_SESSION_ID,
     sessionRef: sessionRefFor,
-    newTurnId: () => `turn-${++turn}`,
+    newTurnId: () => `turn_${++turn}`,
   })
   return [...lines.flatMap((line) => parser.line(line)), ...parser.end(exit)]
 }

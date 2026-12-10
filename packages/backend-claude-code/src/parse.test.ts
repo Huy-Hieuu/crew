@@ -1,4 +1,4 @@
-import type { RunEvent } from '@crew/contracts'
+import { validateRunEventReport, type RunEvent } from '@crew/contracts'
 import { describe, expect, test } from 'vitest'
 import {
   FIXTURE_SESSION_ID,
@@ -28,7 +28,7 @@ const expected: Record<FixtureName, RunEvent[]> = {
     { type: 'output', text: 'Saved the comparison as comparison.md.' },
     {
       type: 'usage',
-      turn_id: '5d0a6f0e-0000-4000-8000-000000000008',
+      turn_id: 'turn_5d0a6f0e-0000-4000-8000-000000000008',
       tokens: 30 + 150 + 2400 + 1200 + 400 + 20,
       models: [
         {
@@ -48,7 +48,7 @@ const expected: Record<FixtureName, RunEvent[]> = {
       ],
       cost: null,
     },
-    { type: 'turn_ended', turn_id: '5d0a6f0e-0000-4000-8000-000000000008' },
+    { type: 'turn_ended', turn_id: 'turn_5d0a6f0e-0000-4000-8000-000000000008' },
     { type: 'completed', result: { summary: 'Saved the comparison as comparison.md.', artifact_ids: [] } },
   ],
   'killed-mid-turn': [started, firstOutput, fetchCall, { type: 'failed', error_class: 'process_lost', retry_at: null }],
@@ -62,7 +62,7 @@ const expected: Record<FixtureName, RunEvent[]> = {
     firstOutput,
     {
       type: 'usage',
-      turn_id: '5d0a6f0e-0000-4000-8000-000000000032',
+      turn_id: 'turn_5d0a6f0e-0000-4000-8000-000000000032',
       tokens: 10 + 12 + 1200,
       models: [
         {
@@ -88,6 +88,16 @@ describe('fixtures to RunEvent', () => {
       expect(parsed.at(-1)).toBe(terminals(parsed)[0])
     })
   }
+
+  test('every event of every fixture is valid in a run event report', () => {
+    for (const name of Object.keys(expected) as FixtureName[]) {
+      const events = parseFixture(name).map((event, i) => ({ local_seq: i + 1, event }))
+      expect(validateRunEventReport({ incarnation: 'inc_1', events }), name).toEqual({
+        ok: true,
+        value: expect.anything(),
+      })
+    }
+  })
 
   test('the usage counts each model once and never adds the aggregate usage', () => {
     const usage = parseFixture('success').find((event) => event.type === 'usage')
@@ -158,7 +168,7 @@ describe('edge cases', () => {
     const usage = parseLines([success[1]!, result], { code: 0, signal: null }).find((event) => event.type === 'usage')
     expect(usage).toEqual({
       type: 'usage',
-      turn_id: 'turn-1',
+      turn_id: 'turn_1',
       tokens: 15,
       models: [
         {
