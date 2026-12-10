@@ -129,7 +129,10 @@ function containerName(spec: SandboxSpec): string {
   return `crew-${spec.crew_id}-run-${spec.run_id}`
 }
 
-/** The `docker run` arguments: no environment variable, no command and no secret, only paths and labels. */
+/**
+ * The `docker run` arguments: no environment variable and no secret, only paths and labels.
+ * The image's own command runs, unless the spec names one for a test or a diagnostic.
+ */
 function runArgs(opts: DockerProviderOptions, spec: SandboxSpec): string[] {
   if (spec.crew_id !== opts.crewId) throw new Error(`Sandbox spec for crew ${spec.crew_id} sent to crew ${opts.crewId}`)
   checkId('bot id', spec.bot_id)
@@ -169,5 +172,6 @@ function runArgs(opts: DockerProviderOptions, spec: SandboxSpec): string[] {
     '--mount',
     `type=bind,source=${spec.run_files_dir},target=/run/crew,readonly`,
     spec.image,
+    ...(spec.command ?? []),
   ]
 }

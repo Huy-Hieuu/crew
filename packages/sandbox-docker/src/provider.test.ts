@@ -178,6 +178,16 @@ describe('start', () => {
     expect(args.slice(args.indexOf('--network'), args.indexOf('--network') + 2)).toEqual(['--network', 'none'])
   })
 
+  it('appends a test command after the image, so it replaces the image command and keeps every flag', async () => {
+    setRules([{ match: ['run'], stdout: `${containerId}\n` }])
+    const provider = createDockerSandboxProvider(options())
+    await provider.start(spec())
+    await provider.start(spec({ command: ['node', '-e', 'console.log(1)', '["a"]'] }))
+    const [plain, probe] = calls().map((c) => c.args)
+    expect(probe).toEqual([...(plain ?? []), 'node', '-e', 'console.log(1)', '["a"]'])
+    expect(plain?.at(-1)).toBe('crew-agent-runner:test')
+  })
+
   it('rejects a spec of another crew and a socket mount before calling docker', async () => {
     const provider = createDockerSandboxProvider(options())
     await expect(provider.start(spec({ crew_id: 'crew2' }))).rejects.toThrow()

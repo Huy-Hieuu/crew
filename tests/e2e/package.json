@@ -1,0 +1,17 @@
+{
+  "name": "@crew/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "vitest run --config vitest.config.ts"
+  },
+  "devDependencies": {
+    "@crew/contracts": "*",
+    "@crew/sandbox-docker": "*",
+    "@crew/server": "*",
+    "@crew/storage": "*",
+    "@crew/task-service": "*",
+    "@crew/testkit": "*",
+    "playwright": "^1.65.2"
+  }
+}

@@ -1,6 +1,13 @@
 import http from 'node:http'
 import { closeServer, listen } from './http.ts'
-import { scripts, type ContentBlock, type RequestMessage, type ScriptName, type ScriptReply } from './scripts.ts'
+import {
+  markedScript,
+  scripts,
+  type ContentBlock,
+  type RequestMessage,
+  type ScriptName,
+  type ScriptReply,
+} from './scripts.ts'
 
 export interface StandInRequest {
   path: string
@@ -148,11 +155,11 @@ function sendMessage(
 
 /**
  * Starts a stand-in for the part of the Anthropic Messages API that Claude Code uses, playing a fixed script.
- * Main-model requests follow the script; side requests (small models such as Haiku) get a minimal valid answer.
+ * Main-model requests follow the script, or the script a marker in the prompt names (scriptMarker);
+ * side requests (small models such as Haiku) get a minimal valid answer.
  * Authorization values are accepted and never stored or logged.
  */
 export async function startStandInModel(opts: { script: ScriptName; port?: number }): Promise<StandInModel> {
-  const script = scripts[opts.script]
   const recorded: StandInRequest[] = []
   const problems: string[] = []
   const totals: UsageTotals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
@@ -185,6 +192,7 @@ export async function startStandInModel(opts: { script: ScriptName; port?: numbe
       sendError(res, 400, 'invalid_request_error', 'model and messages are required')
       return
     }
+    const script = scripts[markedScript(body.messages) ?? opts.script]
     const reply = sideModel.test(model) ? sideReply() : script({ messages: body.messages, offeredTools })
     if (reply.kind === 'error') {
       sendError(res, reply.status, reply.errorType, reply.message)

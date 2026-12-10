@@ -21,6 +21,11 @@ export interface SandboxSpec {
   network: 'gateways' | 'none'
   /** Mount the vendor login directory; a workspace never gets it. */
   mount_login: boolean
+  /**
+   * Tests and diagnostics only, such as the end-to-end network probe: a command that replaces the image's default
+   * command. Runs leave it unset and start the Agent Runner.
+   */
+  command?: string[]
 }
 
 export interface SandboxRef {
