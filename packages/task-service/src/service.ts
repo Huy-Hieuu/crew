@@ -37,6 +37,8 @@ import {
 import type { Actor, Ctx, TransitionDetail } from './shared.ts'
 import type { ToolCallRecord, ToolReturnRecord } from './tools.ts'
 import { recordToolCall, recordToolReturn } from './tools.ts'
+import { recordModelCall } from './model-calls.ts'
+import type { ModelCallRecord } from './model-calls.ts'
 
 /** What setup supplies for the Crew; its id must be the store's crew id. */
 export interface NewCrew {
@@ -71,6 +73,8 @@ export interface TaskService {
   acceptRunReport(runId: string, report: RunEventReport): ReportResult
   recordToolCall(runId: string, call: ToolCallRecord): void
   recordToolReturn(runId: string, ret: ToolReturnRecord): void
+  /** One finished Model Gateway call: its model_calls row with run.model_called and run.model_returned; answers its id. */
+  recordModelCall(call: ModelCallRecord): string
   storeArtifact(input: StoreArtifactInput): Artifact
   getTask(id: string): TaskView | null
   listTasks(q: { before?: string; limit: number }): Task[]
@@ -248,6 +252,7 @@ export function createTaskService(
     acceptRunReport: (runId, report) => acceptRunReport(ctx, runId, report),
     recordToolCall: (runId, call) => recordToolCall(ctx, runId, call),
     recordToolReturn: (runId, ret) => recordToolReturn(ctx, runId, ret),
+    recordModelCall: (call) => recordModelCall(ctx, call),
 
     storeArtifact(input) {
       // The file is committed before its row and event, so a crash in between leaves only an unreferenced file.

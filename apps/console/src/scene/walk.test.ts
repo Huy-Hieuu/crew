@@ -68,7 +68,14 @@ describe('a walk', () => {
     // From in front of Scout's desk to the place behind it.
     const post = stations.get(scout.id)!
     const from = visitSpot(scout, post).at
-    const walker: Walker = { x: from[0], z: from[1], heading: 0, speed: 0, path: findPath(office, from, post)!, face: null }
+    const walker: Walker = {
+      x: from[0],
+      z: from[1],
+      heading: 0,
+      speed: 0,
+      path: findPath(office, from, post)!,
+      face: null,
+    }
     expect(walker.path.length).toBeGreaterThan(1)
 
     let frames = 0
@@ -123,7 +130,10 @@ function walkThrough(decision: ApprovalDecision, at: { [moment: string]: (crew: 
       stepCrowd(FRAME, false, random)
       const mine = crew.bots.flatMap((bot) => walkerOf(bot.id) ?? [])
       const theirs = [PEER_CHIEF_ID, PEER_GUEST_ID].flatMap((id) => walkerOf(id) ?? [])
-      for (const [walkers, room] of [[mine, office], [theirs, PEER_FLOOR]] as const) {
+      for (const [walkers, room] of [
+        [mine, office],
+        [theirs, PEER_FLOOR],
+      ] as const) {
         walkers.forEach((walker, index) => {
           // The room behind a desk belongs to whoever works there, so a walker at a seat or stepping in or out of one is not counted.
           const atSeat = seats.some((seat) => !isFree({ ...room, blocks: [seatRoom(seat)] }, walker.x, walker.z, BODY))
@@ -198,8 +208,15 @@ describe('the crowd', () => {
 
   it('keeps the others away from the door while a delegation is there', () => {
     const events = play('approved')
-    const asking = foldEvents(initialSnapshot(), events.slice(0, events.findIndex((event) => event.type === 'approval.decided')))
-    const spotsOf = (crew: CrewState) => rolesFor(crew, stationsFor(crew.bots), null).find((role) => role.id === scout.id)!.spots
+    const asking = foldEvents(
+      initialSnapshot(),
+      events.slice(
+        0,
+        events.findIndex((event) => event.type === 'approval.decided'),
+      ),
+    )
+    const spotsOf = (crew: CrewState) =>
+      rolesFor(crew, stationsFor(crew.bots), null).find((role) => role.id === scout.id)!.spots
     expect(spotsOf(asking).length).toBeGreaterThan(4)
     expect(spotsOf(asking).filter(([x]) => x > GATEWAY_SPOT.at[0] - 4)).toEqual([])
     expect(spotsOf(finished)).toBe(STROLL_SPOTS)
@@ -207,7 +224,13 @@ describe('the crowd', () => {
 
   it('puts everyone in place at once when motion is reduced', () => {
     const waiting = play('approved')
-    const crew = foldEvents(initialSnapshot(), waiting.slice(0, waiting.findIndex((event) => event.type === 'approval.decided')))
+    const crew = foldEvents(
+      initialSnapshot(),
+      waiting.slice(
+        0,
+        waiting.findIndex((event) => event.type === 'approval.decided'),
+      ),
+    )
     syncCrowd([])
     syncCrowd(rolesFor(crew, stations, null))
     stepCrowd(FRAME, true)

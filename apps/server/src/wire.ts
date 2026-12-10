@@ -85,7 +85,7 @@ export async function startCrewServer(opts: StartOptions): Promise<CrewServer> {
     runHeader: RUN_TOKEN_HEADER,
     sink: {
       record(row) {
-        store.transact((tx) => tx.modelCalls.insert({ ...row, id: `mc_${randomUUID()}` }))
+        tasks.recordModelCall(row)
       },
     },
     // Each entry has the gateway's overhead_ms; TaskMeasures has no field for it, so it is logged only.

@@ -42,7 +42,11 @@ export function ApprovalsPanel({ crew }: { crew: CrewState }) {
             The {approval.requestedBy} asks because {RISK[approval.riskClass]}. Nothing leaves until you decide.
           </p>
           <div className="approval__actions">
-            <button type="button" className="button button--primary" onClick={() => void decide(approval.id, 'approved')}>
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => void decide(approval.id, 'approved')}
+            >
               Approve
             </button>
             <button type="button" className="button" onClick={() => void decide(approval.id, 'denied')}>

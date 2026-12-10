@@ -13,7 +13,8 @@ export function botStatus(crew: CrewState, bot: Bot): Status {
   const { activity, task, run } = botActivity(crew, bot)
   if (bot.role === 'chief') {
     const root = rootTask(crew)
-    const reviewing = root && childTasks(crew, root.id).some((task) => task.state === 'completed' || task.state === 'failed')
+    const reviewing =
+      root && childTasks(crew, root.id).some((task) => task.state === 'completed' || task.state === 'failed')
     if (activity === 'running') return { activity, text: reviewing ? 'reviewing' : 'planning' }
     if (activity === 'completed') return { activity, text: 'goal done' }
     return { activity, text: root ? 'supervising' : 'standing by' }
@@ -31,8 +32,10 @@ export function gatewayStatus(crew: CrewState): Status {
   const task = crew.tasks.findLast((candidate) => candidate.peerId !== null)
   if (!task || task.state === 'queued') return { activity: 'idle', text: 'door closed' }
   const peer = crew.peers.find((candidate) => candidate.id === task.peerId)
-  if (task.state === 'waiting' && task.waitingOn === 'owner_approval') return { activity: 'waiting', text: 'needs your approval' }
-  if (task.state === 'waiting' && task.waitingOn === 'peer') return { activity: 'running', text: `sent to ${peer?.name ?? 'peer'}` }
+  if (task.state === 'waiting' && task.waitingOn === 'owner_approval')
+    return { activity: 'waiting', text: 'needs your approval' }
+  if (task.state === 'waiting' && task.waitingOn === 'peer')
+    return { activity: 'running', text: `sent to ${peer?.name ?? 'peer'}` }
   if (task.state === 'failed') return { activity: 'failed', text: task.outcome === 'denied' ? 'not sent' : 'failed' }
   if (task.state === 'completed') return { activity: 'completed', text: 'result received' }
   // Running: the door opens only once the owner approved this task or it has already gone out. Until then the Gateway is still checking.
@@ -46,12 +49,15 @@ export function gatewayStatus(crew: CrewState): Status {
 export function peerStatus(crew: CrewState, peer: PeerCrew): Status {
   const task = crew.peerTasks.findLast((candidate) => candidate.peerId === peer.id)
   if (!task) return { activity: 'idle', text: 'standing by' }
-  return task.state === 'working' ? { activity: 'running', text: 'working' } : { activity: 'completed', text: 'completed' }
+  return task.state === 'working'
+    ? { activity: 'running', text: 'working' }
+    : { activity: 'completed', text: 'completed' }
 }
 
 export function taskStatus(crew: CrewState, task: Task): Status {
   const activity = taskActivity(crew, task)
-  if (task.state === 'waiting' && task.waitingOn) return { activity, text: `waiting on ${task.waitingOn.replace('_', ' ')}` }
+  if (task.state === 'waiting' && task.waitingOn)
+    return { activity, text: `waiting on ${task.waitingOn.replace('_', ' ')}` }
   if (task.state === 'failed' && task.outcome) return { activity, text: `failed, ${task.outcome}` }
   if (activity === 'failed' && task.state === 'running') return { activity, text: 'run lost' }
   return { activity, text: activityLabel[activity] }
@@ -86,7 +92,9 @@ export function describeEvent(event: CrewEvent, crew: CrewState): string {
     case 'run.output':
       return clip(`${botOf(event.runId)}: ${event.payload.text}`)
     case 'run.tool_called':
-      return clip(`${botOf(event.runId)} called ${event.payload.tool} (${event.payload.decision}): ${event.payload.summary}`)
+      return clip(
+        `${botOf(event.runId)} called ${event.payload.tool} (${event.payload.decision}): ${event.payload.summary}`,
+      )
     case 'run.usage':
       return `${botOf(event.runId)} used ${money(event.payload.costUsd)}, ${event.payload.tokens.toLocaleString('en-US')} tokens`
     case 'run.lost':

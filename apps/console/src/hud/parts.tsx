@@ -2,7 +2,13 @@ import type { Activity } from '../crew/reducer'
 import type { Status } from '../status'
 import { activityColor } from '../theme'
 
-const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+const line = {
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.8,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const
 
 // One shape per state, so a state reads without its colour: ring, ring with a dot, play, pause, check, cross, turn.
 const shape: Record<Activity, React.ReactNode> = {

@@ -50,7 +50,8 @@ export interface Bot {
 
 export type TaskState = 'queued' | 'running' | 'waiting' | 'completed' | 'failed' | 'canceled' | 'rejected'
 export type WaitingOn = 'owner_approval' | 'owner_input' | 'requester_input' | 'subtasks' | 'peer' | 'budget' | 'timer'
-export type FailureOutcome = 'stalled' | 'interrupted' | 'budget' | 'provider_error' | 'denied' | 'expired' | 'checks_failed'
+export type FailureOutcome =
+  'stalled' | 'interrupted' | 'budget' | 'provider_error' | 'denied' | 'expired' | 'checks_failed'
 export type OriginKind = 'owner' | 'chief' | 'bot' | 'trigger' | 'peer'
 export type TrustLabel = 'own' | 'from_peer' | 'from_web'
 

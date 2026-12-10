@@ -32,9 +32,12 @@ export function settle(plates: readonly Plate[], top = -Infinity): number[] {
     }
     // Only a plate in the same column can be in the way, however far this one moves up or down.
     const column = placed.filter((other) => reach(other) > 0)
-    const free = (y: number) => y - plate.h / 2 >= top && column.every((other) => Math.abs(y - other.y) > reach(other) - 0.001)
+    const free = (y: number) =>
+      y - plate.h / 2 >= top && column.every((other) => Math.abs(y - other.y) > reach(other) - 0.001)
     // Right above or right below one of them. The place below the lowest is always free, so there is always one.
-    const places = [plate.y, ...column.flatMap((other) => [other.y - reach(other), other.y + reach(other)])].filter(free)
+    const places = [plate.y, ...column.flatMap((other) => [other.y - reach(other), other.y + reach(other)])].filter(
+      free,
+    )
     // Changing sides costs double, so a plate between two places that are about as good does not flicker from one to the other.
     const turn = (y: number) => ((y - plate.y) * (plate.shift ?? 0) < 0 ? 2 : 1)
     const cost = (y: number) => Math.abs(y - plate.y) * (y > plate.y ? 1.5 : 1) * turn(y)

@@ -55,7 +55,9 @@ function speckleTexture() {
   context.fillRect(0, 0, size, size)
   for (let dot = 0; dot < 3200; dot++) {
     const light = Math.random() > 0.45
-    context.fillStyle = light ? `rgba(255,255,255,${0.35 + Math.random() * 0.5})` : `rgba(0,0,0,${0.06 + Math.random() * 0.12})`
+    context.fillStyle = light
+      ? `rgba(255,255,255,${0.35 + Math.random() * 0.5})`
+      : `rgba(0,0,0,${0.06 + Math.random() * 0.12})`
     const side = 0.8 + Math.random() * 1.3
     context.fillRect(Math.random() * size, Math.random() * size, side, side)
   }
@@ -78,7 +80,9 @@ function Ground() {
 }
 
 function Slab({ at, size }: { at: Point; size: [number, number] }) {
-  return <Box at={[at[0], -DECK_THICKNESS / 2, at[1]]} size={[size[0], DECK_THICKNESS, size[1]]} color={palette.floor} />
+  return (
+    <Box at={[at[0], -DECK_THICKNESS / 2, at[1]]} size={[size[0], DECK_THICKNESS, size[1]]} color={palette.floor} />
+  )
 }
 
 function Wall({ from, to }: { from: Point; to: Point }) {
@@ -185,7 +189,12 @@ function Desk({ seat }: { seat: Point }) {
     <group position={[seat[0], 0, seat[1] + DESK_AHEAD]}>
       <Box at={[0, 0.63, 0]} size={[DESK.w, 0.06, DESK.d]} color={palette.wood} />
       {[-1, 1].map((side) => (
-        <Box key={side} at={[side * (DESK.w / 2 - 0.05), 0.3, 0]} size={[0.06, 0.6, DESK.d - 0.08]} color={palette.wall} />
+        <Box
+          key={side}
+          at={[side * (DESK.w / 2 - 0.05), 0.3, 0]}
+          size={[0.06, 0.6, DESK.d - 0.08]}
+          color={palette.wall}
+        />
       ))}
       <Box at={[0, 0.672, -0.08]} size={[0.46, 0.024, 0.3]} color={palette.ink} shadow={false} />
       <mesh position={[0, 0.8, 0.1]} rotation={[0.3, 0, 0]} castShadow>

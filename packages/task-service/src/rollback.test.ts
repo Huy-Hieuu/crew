@@ -1,7 +1,7 @@
 import type { CrewStore } from '@crew/storage'
 import { describe, expect, it } from 'vitest'
 import type { TaskService } from './service.ts'
-import { dump, fixtures, fullReport, newTask, OWNER, setup, SUPERVISOR } from './test-fixtures.ts'
+import { dump, fixtures, fullReport, modelCall, newTask, OWNER, setup, SUPERVISOR } from './test-fixtures.ts'
 
 const fixture = fixtures()
 
@@ -58,6 +58,7 @@ const METHODS: Record<
     }),
   recordToolReturn: (svc, { runId }) =>
     svc.recordToolReturn(runId, { call_id: 'call_1', ok: true, error: null, returned_at: 3, result_bytes: 1 }),
+  recordModelCall: (svc, { runId }) => svc.recordModelCall(modelCall(runId)),
   storeArtifact: (svc, { taskId, runId }) =>
     svc.storeArtifact({
       taskId,

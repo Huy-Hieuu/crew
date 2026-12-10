@@ -11,7 +11,7 @@ const timingTests = [
 
 export default defineConfig({
   test: {
-    exclude: [...configDefaults.exclude, 'tests/e2e/**', 'apps/console/**'],
+    exclude: [...configDefaults.exclude, 'tests/e2e/**'],
     passWithNoTests: true,
     // Waits in the tests give up after 10 s; the default 5 s test timeout cut them short on a loaded machine.
     testTimeout: 30_000,
@@ -22,7 +22,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['**/*.test.ts', '**/*.test.tsx'],
-          exclude: [...configDefaults.exclude, 'tests/e2e/**', 'apps/console/**', ...timingTests],
+          exclude: [...configDefaults.exclude, 'tests/e2e/**', ...timingTests],
         },
       },
       {

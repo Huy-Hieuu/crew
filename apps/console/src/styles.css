@@ -263,6 +263,54 @@ code,
   align-items: center;
 }
 
+/* The brand and the switch between the office and the task page share the left of the bar. */
+.topbar__start {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.topbar__start > * {
+  flex: none;
+  white-space: nowrap;
+}
+
+.views {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 5px;
+  border-radius: 20px;
+  background: var(--surface);
+  pointer-events: auto;
+}
+
+.views a {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  font-size: 12.5px;
+  font-weight: 620;
+  color: var(--text-soft);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.views a:hover:not([aria-current]) {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.views a[aria-current='page'] {
+  background: var(--paper);
+  color: var(--ink);
+}
+
 .brand,
 .transport,
 .meter {

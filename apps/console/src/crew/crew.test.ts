@@ -5,7 +5,8 @@ import { applyEvent, botActivity, foldEvents, isTerminal, pendingApprovals, root
 import { APPROVAL_ID, CREW_ID, DELEGATED_TASK_ID, ROOT_TASK_ID, SAMPLE_GOAL, initialSnapshot } from './scenario'
 import type { CrewEvent } from './types'
 
-const stateAt = (events: CrewEvent[], lastIndex: number) => foldEvents(initialSnapshot(), events.slice(0, lastIndex + 1))
+const stateAt = (events: CrewEvent[], lastIndex: number) =>
+  foldEvents(initialSnapshot(), events.slice(0, lastIndex + 1))
 
 describe('the MVP scenario folded through the reducer', () => {
   const events = play('approved')
@@ -94,7 +95,10 @@ describe('a denied approval', () => {
   const state = foldEvents(initialSnapshot(), play('denied'))
 
   it('fails the delegated task as denied, sends nothing, and still finishes the goal', () => {
-    expect(state.tasks.find((task) => task.id === DELEGATED_TASK_ID)).toMatchObject({ state: 'failed', outcome: 'denied' })
+    expect(state.tasks.find((task) => task.id === DELEGATED_TASK_ID)).toMatchObject({
+      state: 'failed',
+      outcome: 'denied',
+    })
     expect(state.peerTasks).toEqual([])
     expect(state.approvals[0]?.state).toBe('denied')
     expect(rootTask(state)?.state).toBe('completed')

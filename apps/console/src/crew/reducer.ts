@@ -180,5 +180,4 @@ export const totalSpend = (state: CrewState) =>
   state.runs.reduce((sum, run) => sum + run.usage.costUsd, 0) +
   state.peerTasks.reduce((sum, peerTask) => sum + peerTask.costUsd, 0)
 
-export const pendingApprovals = (state: CrewState) =>
-  state.approvals.filter((approval) => approval.state === 'pending')
+export const pendingApprovals = (state: CrewState) => state.approvals.filter((approval) => approval.state === 'pending')

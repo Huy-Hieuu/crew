@@ -24,7 +24,11 @@ export function playBeats(decision: ApprovalDecision): Beat[] {
       continue
     }
     const { wait, event } = next.value
-    beats.push({ wait, afterGate, event: { ...event, seq: beats.length + 1, crewId: CREW_ID, traceId: ROOT_TASK_ID, at: 0 } })
+    beats.push({
+      wait,
+      afterGate,
+      event: { ...event, seq: beats.length + 1, crewId: CREW_ID, traceId: ROOT_TASK_ID, at: 0 },
+    })
     afterGate = false
     next = script.next()
   }

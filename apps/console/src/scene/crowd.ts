@@ -65,10 +65,17 @@ const LOOK_AGAIN = 0.3
 const APART = 2.4
 
 /** True while a delegation is at the door or out with the paired Crew. */
-const delegating = (crew: CrewState) => crew.tasks.some((task) => task.peerId !== null && (task.state === 'running' || task.state === 'waiting'))
+const delegating = (crew: CrewState) =>
+  crew.tasks.some((task) => task.peerId !== null && (task.state === 'running' || task.state === 'waiting'))
 
 /** The duties of a bot of the owner's Crew, read from what the Crew is doing. `order` counts the bots of its role. */
-export function dutiesFor(bot: Bot, crew: CrewState, stations: Map<string, Point>, order: number, selected: boolean): Duty[] {
+export function dutiesFor(
+  bot: Bot,
+  crew: CrewState,
+  stations: Map<string, Point>,
+  order: number,
+  selected: boolean,
+): Duty[] {
   // A bot the owner picked comes to its desk to be looked at. Its errands stay on the list, so they are not forgotten.
   const duties: Duty[] = selected ? [{ kind: 'work' }] : []
 
@@ -88,7 +95,8 @@ export function dutiesFor(bot: Bot, crew: CrewState, stations: Map<string, Point
   }
 
   const { activity, task } = botActivity(crew, bot)
-  if (activity === 'completed' && task) duties.push({ kind: 'errand', key: `report:${task.id}`, stand: reportSpot(order) })
+  if (activity === 'completed' && task)
+    duties.push({ kind: 'errand', key: `report:${task.id}`, stand: reportSpot(order) })
   // At the desk only to work. With no task, or with one that still waits its turn, a bot strolls.
   else if (activity !== 'idle' && activity !== 'queued') duties.push({ kind: 'work' })
   return duties
@@ -167,7 +175,9 @@ const near = (a: Point, x: number, z: number, radius: number) => Math.hypot(a[0]
 function setOff(member: Member, stand: Stand, pace: number): boolean {
   const { walker, floor } = member
   const others = [...crowd.values()].filter((other) => other !== member && other.floor === floor)
-  const standing = others.filter((other) => other.walker.path.length === 0).map((other) => ({ ...STANDING, x: other.walker.x, z: other.walker.z }))
+  const standing = others
+    .filter((other) => other.walker.path.length === 0)
+    .map((other) => ({ ...STANDING, x: other.walker.x, z: other.walker.z }))
   const walking = others.filter((other) => other.walker.path.length > 0)
   const path = findPath({ ...floor, blocks: [...floor.blocks, ...standing] }, [walker.x, walker.z], stand.at)
   member.wait = LOOK_AGAIN
@@ -176,7 +186,11 @@ function setOff(member: Member, stand: Stand, pace: number): boolean {
   const mine = { ...walker, path: [...path] }
   const theirs = walking.map((other) => ({ ...other.walker, path: [...other.walker.path] }))
   // Walked until everyone has arrived, because one who walks on may still pass where this walker comes to stand.
-  for (let frame = 0; frame < 40 * 30 && (mine.path.length > 0 || theirs.some((copy) => copy.path.length > 0)); frame++) {
+  for (
+    let frame = 0;
+    frame < 40 * 30 && (mine.path.length > 0 || theirs.some((copy) => copy.path.length > 0));
+    frame++
+  ) {
     advance(mine, 1 / 30, pace)
     theirs.forEach((copy, index) => advance(copy, 1 / 30, walking[index]!.pace))
     if (theirs.some((copy) => Math.hypot(copy.x - mine.x, copy.z - mine.z) < TOUCH)) return false
@@ -201,7 +215,10 @@ function pickSpot(member: Member, random: () => number): Point | undefined {
         .map(([x, z]) => Math.hypot(spot[0] - x, spot[1] - z)),
     )
   const open = [...member.spots, member.post].filter(
-    (spot) => (spot === member.post || isFree(member.floor, spot[0], spot[1])) && !near(spot, member.walker.x, member.walker.z, 1.5) && room(spot) >= APART,
+    (spot) =>
+      (spot === member.post || isFree(member.floor, spot[0], spot[1])) &&
+      !near(spot, member.walker.x, member.walker.z, 1.5) &&
+      room(spot) >= APART,
   )
   if (open.length === 0) return undefined
   const picks = [0, 1, 2].map(() => open[Math.floor(random() * open.length)]!)

@@ -22,7 +22,8 @@ const chief: Bot = {
   crewId: CREW_ID,
   role: 'chief',
   name: 'Chief of Staff',
-  mission: 'Understand the goal, plan the work, create bots, delegate, and report outcomes. Never does the work itself.',
+  mission:
+    'Understand the goal, plan the work, create bots, delegate, and report outcomes. Never does the work itself.',
   backend: 'claude-agent-sdk',
   model: 'claude-opus-5-5',
   permissionProfile: 'control-plane',
@@ -426,7 +427,14 @@ export function* scenario(intent: string): Generator<ScriptStep, void, GateAnswe
       },
     },
   })
-  yield move(200, DELEGATED_TASK_ID, 'running', 'waiting', { waitingOn: 'owner_approval', approvalId: APPROVAL_ID }, gateway)
+  yield move(
+    200,
+    DELEGATED_TASK_ID,
+    'running',
+    'waiting',
+    { waitingOn: 'owner_approval', approvalId: APPROVAL_ID },
+    gateway,
+  )
 
   // Unknown is not approved: nothing moves until the owner decides.
   const answer = yield { gate: APPROVAL_ID }
@@ -486,7 +494,12 @@ export function* scenario(intent: string): Generator<ScriptStep, void, GateAnswe
   const quillRun = run('run_4', 'task_5', quill)
   yield move(1000, 'task_5', 'queued', 'running')
   yield start(100, quillRun)
-  yield tool(1200, quillRun, 'artifacts.read', approved ? 'vendors.md, volumes.csv, contract-notes.md' : 'vendors.md, volumes.csv')
+  yield tool(
+    1200,
+    quillRun,
+    'artifacts.read',
+    approved ? 'vendors.md, volumes.csv, contract-notes.md' : 'vendors.md, volumes.csv',
+  )
   yield output(1400, quillRun, 'Drafting: Tally Cloud fits 107 invoices a month at the lowest total cost.')
   yield tool(1300, quillRun, 'artifacts.write', 'recommendation.md')
   yield usage(300, quillRun, 0.38, 18900)

@@ -9,17 +9,19 @@
   "workspaces": [
     "packages/*",
     "apps/agent-runner",
-    "apps/server"
+    "apps/server",
+    "apps/console"
   ],
   "scripts": {
     "start": "npm run start -w apps/server",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -b apps/console",
     "test": "vitest run",
     "check:boundaries": "node scripts/check-boundaries.ts",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test"
+    "build": "npm run build -w apps/console",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

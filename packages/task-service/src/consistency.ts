@@ -7,7 +7,14 @@ import type { CrewStore, ReadTx, TaskRow } from '@crew/storage'
 import { addUsage, allTasks, eventContract, RUN_FINISH_JOB, TASK_START_JOB, zeroUsage } from './shared.ts'
 
 export type ViolationKind =
-  'seq_gap' | 'task_fold' | 'run_fold' | 'artifact_unrecorded' | 'artifact_file' | 'double_terminal' | 'no_owner'
+  | 'seq_gap'
+  | 'task_fold'
+  | 'run_fold'
+  | 'model_call_unrecorded'
+  | 'artifact_unrecorded'
+  | 'artifact_file'
+  | 'double_terminal'
+  | 'no_owner'
 
 export interface Violation {
   kind: ViolationKind
@@ -71,6 +78,14 @@ function checkRuns(r: ReadTx, task: TaskRow, events: Event[], out: Violation[]):
     }
     if (JSON.stringify(usage) !== JSON.stringify(run.usage)) {
       out.push({ kind: 'run_fold', message: `run ${run.id} usage differs from the sum of its run.usage events` })
+    }
+    const returned = new Set<string>()
+    for (const e of events)
+      if (e.type === 'run.model_returned' && e.run_id === run.id) returned.add(e.payload.request_id)
+    for (const call of r.modelCalls.forRun(run.id)) {
+      if (!returned.has(call.id)) {
+        out.push({ kind: 'model_call_unrecorded', message: `model call ${call.id} has no run.model_returned event` })
+      }
     }
   }
 }

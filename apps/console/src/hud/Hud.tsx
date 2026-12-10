@@ -4,6 +4,7 @@ import { SAMPLE_GOAL } from '../crew/scenario'
 import type { CrewState } from '../crew/types'
 import { money } from '../status'
 import { useConsole, type PanelId } from '../store'
+import { ViewSwitch } from '../ViewSwitch'
 import { ApprovalsPanel } from './ApprovalsPanel'
 import { BotPanel } from './BotPanel'
 import { GoalPanel } from './GoalPanel'
@@ -27,9 +28,12 @@ function TopBar({ crew }: { crew: CrewState }) {
 
   return (
     <header className="topbar">
-      <div className="brand">
-        <span className="brand__mark">Crew</span>
-        <span className="brand__crew">{crew.crew.name}</span>
+      <div className="topbar__start">
+        <div className="brand">
+          <span className="brand__mark">Crew</span>
+          <span className="brand__crew">{crew.crew.name}</span>
+        </div>
+        <ViewSwitch view="office" />
       </div>
       <div className="transport">
         <span className="transport__tag">Simulation</span>

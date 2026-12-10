@@ -6,22 +6,52 @@ You see the Chief of Staff, every bot, the tasks moving between them, the approv
 ![One open office of a Crew: the Chief of Staff, four Agent Bots, a Workflow Bot, the Crew Gateway and a paired Crew](docs/overview.jpg)
 
 This first version runs on a simulated Crew.
-There is no backend yet, so any goal you type plays the same scripted plan.
+The office has no backend yet, so any goal you type plays the same scripted plan.
+The [task page](#the-task-page) reads a real Crew server.
 The simulation sits behind one interface, so the real Crew API can replace it without touching the scene or the panels.
 
 ## Run it
 
 You need Node.js 22.12 or newer.
 
+The Console is part of the repository's workspace, so `npm install` at the root installs it.
+
 ```sh
-cd apps/console
 npm install
-npm run dev
+npm run dev -w apps/console
 ```
 
 Open the address that Vite prints, usually http://localhost:5173.
 The Console starts the sample goal on its own.
 Use `Pause` and `Replay` in the top bar to watch a moment again.
+
+## The task page
+
+The task page shows the tasks of a real Crew, read from the Crew API, next to the simulated office.
+Switch between them with `Office` and `Tasks` in the top bar, or open `?view=tasks`.
+
+On the left is every task, newest first, with its title, its bot, its state, when it was created and its hand-off time.
+On the right is the selected task: its contract, with the intent exactly as written, the spec and the checks that say when it is done, then its usage, its artifacts and its timeline.
+The timeline lists every event of the task in sequence order, marks each state change, and shows the tool and the Tool Gateway overhead of each tool call.
+The page follows the event stream, so it fills in while the task runs, and after a dropped connection it resumes from the last event it saw.
+The selected task is in the address, for example `?view=tasks&task=task_01`, so a reload shows the same task and the same history.
+
+### Run it against a local Crew server
+
+1. Start the Crew server with `npm start` at the root of the repository. Its API listens on http://127.0.0.1:4400.
+2. Start the Console with `npm run dev -w apps/console`.
+3. Open http://localhost:5173/?view=tasks.
+
+The Console's dev server forwards `/api` to the Crew API, and so does `npm run preview -w apps/console`.
+Set `CREW_API_URL` to forward it to another address, for example `CREW_API_URL=http://127.0.0.1:4410 npm run dev -w apps/console`.
+The page reads the Crew `crew_local` unless the address names another one with `crew=<id>`.
+If the server does not answer, the page says so and keeps trying.
+
+The end-to-end test reads these attributes, so keep them when you change the page:
+
+- Each task in the list has `data-task-id` and `data-state`.
+- Each timeline row has `data-seq` and `data-type`, the event type.
+- The selected task's state has `data-testid="task-state"` and `data-state`.
 
 ## What you see
 
@@ -104,6 +134,8 @@ The stack is Vite, React, TypeScript and three.js through react-three-fiber and 
 - `src/scene/layout.ts` is the floor plan: desks, furniture, the places bots walk to and the camera shots.
 - `src/scene/walk.ts` finds a way around the furniture, and `src/scene/crowd.ts` decides who walks where.
 - `src/scene/plates.ts` keeps the name plates apart, and `src/hud/metrics.ts` says how much of the window the panels cover.
+- `src/tasks/` is the task page: `api.ts` is its client of the Crew API, `timeline.ts` folds events into what the page shows, and `TaskPage.tsx` is the page.
+- `src/route.ts` keeps the page and the selected task in the address.
 - `src/theme.ts` holds the palette. The CSS custom properties in `src/styles.css` mirror it.
 
 ### Connect a real Crew
@@ -135,6 +167,7 @@ npm run check
 
 This runs the type check, the linter, the unit tests and a production build.
 The tests cover the event stream and the reducer, the walking (ways around furniture, nobody walking into anybody, the whole scenario with several random seeds), the name plates and the quality bound.
+For the task page they cover the timeline fold and the Crew API client against a small local server, including a dropped event stream.
 
 ## Credits
 
