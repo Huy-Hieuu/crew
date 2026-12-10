@@ -45,3 +45,16 @@ export const activityLabel: Record<Activity, string> = {
   failed: 'failed',
   recovering: 'recovering',
 }
+
+// The ring under a station has a shape per state, so it reads without its colour:
+// whole when nothing moves, one open arc for work, two for a new attempt, four dashes for a wait, three for a failure.
+// `drawn` is the share of each arc that is drawn, and `inner` the inner radius against an outer radius of 0.93.
+export const activityRing: Record<Activity, { arcs: number; drawn: number; inner: number }> = {
+  idle: { arcs: 1, drawn: 1, inner: 0.87 },
+  queued: { arcs: 1, drawn: 1, inner: 0.84 },
+  completed: { arcs: 1, drawn: 1, inner: 0.78 },
+  running: { arcs: 1, drawn: 0.72, inner: 0.8 },
+  recovering: { arcs: 2, drawn: 0.7, inner: 0.8 },
+  waiting: { arcs: 4, drawn: 0.6, inner: 0.8 },
+  failed: { arcs: 3, drawn: 0.78, inner: 0.8 },
+}

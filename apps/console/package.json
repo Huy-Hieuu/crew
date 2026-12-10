@@ -18,6 +18,7 @@
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "dependencies": {
+    "@crew/contracts": "*",
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/martian-mono": "^5.3.1",
     "@fontsource/archivo-black": "^5.3.1",

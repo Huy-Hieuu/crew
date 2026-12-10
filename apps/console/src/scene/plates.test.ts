@@ -16,7 +16,10 @@ function tooClose(plates: Plate[]): [Plate, Plate][] {
   return moved.flatMap((a, index) =>
     moved
       .slice(index + 1)
-      .filter((b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + PLATE_GAP && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + PLATE_GAP - 0.01)
+      .filter(
+        (b) =>
+          Math.abs(a.x - b.x) < (a.w + b.w) / 2 + PLATE_GAP && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + PLATE_GAP - 0.01,
+      )
       .map((b): [Plate, Plate] => [a, b]),
   )
 }

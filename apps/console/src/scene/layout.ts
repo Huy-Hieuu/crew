@@ -219,11 +219,15 @@ export const peerPath = route([GATEWAY, [WALKWAY.x, WALKWAY.door], [WALKWAY.x, P
 
 const corners = (deck: typeof DECK_A, height: number): Vector3[] =>
   [-1, 1].flatMap((sx) =>
-    [-1, 1].flatMap((sz) => [0, height].map((y) => new Vector3(deck.x + (sx * deck.w) / 2, y, deck.z + (sz * deck.d) / 2))),
+    [-1, 1].flatMap((sz) =>
+      [0, height].map((y) => new Vector3(deck.x + (sx * deck.w) / 2, y, deck.z + (sz * deck.d) / 2)),
+    ),
   )
 
 const around = ([x, z]: Point, radius: number, height: number): Vector3[] =>
-  [-1, 1].flatMap((sx) => [-1, 1].flatMap((sz) => [0, height].map((y) => new Vector3(x + sx * radius, y, z + sz * radius))))
+  [-1, 1].flatMap((sx) =>
+    [-1, 1].flatMap((sz) => [0, height].map((y) => new Vector3(x + sx * radius, y, z + sz * radius))),
+  )
 
 export interface Shot {
   /** The points that must stay in view. */
@@ -251,7 +255,11 @@ export function shotFor(focus: Focus, subject?: Point): Shot {
   }
   return {
     // The last point is the low corner of the lettering on the ground.
-    points: [...corners(DECK_A, 3), ...corners(DECK_B, 3.4), new Vector3(DECK_A.x - DECK_A.w / 2, GROUND_Y, TITLE_Z + 1.1)],
+    points: [
+      ...corners(DECK_A, 3),
+      ...corners(DECK_B, 3.4),
+      new Vector3(DECK_A.x - DECK_A.w / 2, GROUND_Y, TITLE_Z + 1.1),
+    ],
     azimuth: -30,
     elevation: 37,
   }

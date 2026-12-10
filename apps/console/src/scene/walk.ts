@@ -40,7 +40,9 @@ const STEP_IN = 2
 /** True when a walker can stand at this point: inside the room and clear of every block. */
 export function isFree(floor: Floor, x: number, z: number, margin = BODY): boolean {
   if (Math.abs(x - floor.x) > floor.w / 2 - margin || Math.abs(z - floor.z) > floor.d / 2 - margin) return false
-  return floor.blocks.every((block) => Math.abs(x - block.x) > block.w / 2 + margin || Math.abs(z - block.z) > block.d / 2 + margin)
+  return floor.blocks.every(
+    (block) => Math.abs(x - block.x) > block.w / 2 + margin || Math.abs(z - block.z) > block.d / 2 + margin,
+  )
 }
 
 function isClear(floor: Floor, from: Point, to: Point): boolean {
@@ -63,7 +65,10 @@ export function findPath(floor: Floor, from: Point, to: Point): Point[] | null {
   const rows = Math.ceil(floor.d / CELL)
   const west = floor.x - floor.w / 2
   const north = floor.z - floor.d / 2
-  const centre = (cell: number): Point => [west + ((cell % cols) + 0.5) * CELL, north + (Math.floor(cell / cols) + 0.5) * CELL]
+  const centre = (cell: number): Point => [
+    west + ((cell % cols) + 0.5) * CELL,
+    north + (Math.floor(cell / cols) + 0.5) * CELL,
+  ]
   const free = Array.from({ length: cols * rows }, (_, cell) => isFree(floor, ...centre(cell)))
 
   /**
@@ -92,7 +97,8 @@ export function findPath(floor: Floor, from: Point, to: Point): Point[] | null {
         if ((dx === 0 && dz === 0) || nextCol < 0 || nextCol >= cols || nextRow < 0 || nextRow >= rows) continue
         const next = nextRow * cols + nextCol
         // A diagonal step may not cut the corner of a block.
-        if (free[next] && free[row * cols + nextCol] && free[nextRow * cols + col]) visit(next, Math.hypot(dx, dz) * CELL)
+        if (free[next] && free[row * cols + nextCol] && free[nextRow * cols + col])
+          visit(next, Math.hypot(dx, dz) * CELL)
       }
     }
   }
@@ -132,7 +138,8 @@ export function findPath(floor: Floor, from: Point, to: Point): Point[] | null {
 
   while (open.size > 0) {
     let current = -1
-    for (const cell of open) if (current < 0 || cost[cell]! + reach(cell) < cost[current]! + reach(current)) current = cell
+    for (const cell of open)
+      if (current < 0 || cost[cell]! + reach(cell) < cost[current]! + reach(current)) current = cell
     if (current === goal) break
     open.delete(current)
     steps(current, (next, length) => {
@@ -163,7 +170,8 @@ export function findPath(floor: Floor, from: Point, to: Point): Point[] | null {
 const ease = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt))
 
 /** The shortest way round from one heading to another, between -PI and PI. */
-const turnBetween = (from: number, to: number) => ((((to - from + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI
+const turnBetween = (from: number, to: number) =>
+  ((((to - from + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI
 
 /**
  * Moves a walker one frame along its path, at up to `pace` metres per second.
@@ -183,7 +191,10 @@ export function advance(walker: Walker, dt: number, pace: number): void {
   const distance = Math.hypot(dx, dz)
   let left = distance
   for (let corner = 1; corner < walker.path.length; corner++) {
-    left += Math.hypot(walker.path[corner]![0] - walker.path[corner - 1]![0], walker.path[corner]![1] - walker.path[corner - 1]![1])
+    left += Math.hypot(
+      walker.path[corner]![0] - walker.path[corner - 1]![0],
+      walker.path[corner]![1] - walker.path[corner - 1]![1],
+    )
   }
   const off = Math.abs(turnBetween(walker.heading, Math.atan2(dx, dz)))
   walker.speed = ease(walker.speed, Math.min(pace, 0.3 + left * 1.8) * (off > 1.1 ? 0.3 : 1), 5, dt)

@@ -13,7 +13,11 @@ function poseFor(shot: Shot, camera: PerspectiveCamera, aspect: number, freeW: n
   const azimuth = MathUtils.degToRad(shot.azimuth)
   const elevation = MathUtils.degToRad(shot.elevation)
   const target = new Box3().setFromPoints(shot.points).getCenter(new Vector3())
-  const back = new Vector3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation))
+  const back = new Vector3(
+    Math.sin(azimuth) * Math.cos(elevation),
+    Math.sin(elevation),
+    Math.cos(azimuth) * Math.cos(elevation),
+  )
   const forward = back.clone().negate()
   const right = forward.clone().cross(UP).normalize()
   const up = right.clone().cross(forward)
@@ -49,7 +53,9 @@ function poseFor(shot: Shot, camera: PerspectiveCamera, aspect: number, freeW: n
       bottom = Math.min(bottom, y)
       top = Math.max(top, y)
     }
-    target.addScaledVector(right, ((left + rightmost) / 2) * distance).addScaledVector(up, ((bottom + top) / 2) * distance)
+    target
+      .addScaledVector(right, ((left + rightmost) / 2) * distance)
+      .addScaledVector(up, ((bottom + top) / 2) * distance)
   }
   return { position: target.clone().addScaledVector(back, distance), target }
 }
@@ -77,7 +83,14 @@ export function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
     const freeW = (size.width - hud.left - hud.right - 2 * (insets.left - hud.left)) / size.width
     const freeH = (size.height - hud.top - hud.bottom - 2 * (insets.bottom - hud.bottom)) / size.height
     // Shift the principal point to the middle of the free area instead of the middle of the window.
-    camera.setViewOffset(size.width, size.height, (hud.right - hud.left) / 2, (hud.bottom - hud.top) / 2, size.width, size.height)
+    camera.setViewOffset(
+      size.width,
+      size.height,
+      (hud.right - hud.left) / 2,
+      (hud.bottom - hud.top) / 2,
+      size.width,
+      size.height,
+    )
     const rig = controls.current
     if (!rig) return
     const { position, target } = poseFor(shot, camera, size.width / size.height, freeW, freeH)

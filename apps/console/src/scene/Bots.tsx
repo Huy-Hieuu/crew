@@ -7,7 +7,7 @@ import { hudInsets } from '../hud/metrics'
 import { StateIcon } from '../hud/parts'
 import type { Status } from '../status'
 import { useConsole } from '../store'
-import { activityColor, palette } from '../theme'
+import { activityColor, activityRing, palette } from '../theme'
 import { walkerOf } from './crowd'
 import type { Point } from './layout'
 import { ReducedMotion } from './motion'
@@ -31,7 +31,9 @@ const HOP = 14
 export function settlePlates(reduced: boolean, top: number): void {
   // A bot that is removed, as on a replay, takes its plate off the page. Left in here it would push the others away from an empty place.
   for (const element of plates.keys()) if (!element.isConnected) plates.delete(element)
-  const elements = [...plates.keys()].sort((a, b) => Number(b.dataset.selected === 'true') - Number(a.dataset.selected === 'true'))
+  const elements = [...plates.keys()].sort(
+    (a, b) => Number(b.dataset.selected === 'true') - Number(a.dataset.selected === 'true'),
+  )
   const spots = elements.map((element) => plates.get(element)!)
   const shifts = settle(
     elements.map((element, index) => ({ ...spots[index]!, w: element.offsetWidth, h: element.offsetHeight })),
@@ -56,24 +58,12 @@ function useGlow(activity: Activity, strength = 2.3) {
   return useMemo(() => glow(activityColor[activity], activity === 'idle' ? 0.9 : strength), [activity, strength])
 }
 
-// The ring has a shape per state, so it reads without its colour:
-// whole when nothing moves, one open arc for work, two for a new attempt, four dashes for a wait, three for a failure.
-const RING: Record<Activity, { arcs: number; drawn: number; inner: number }> = {
-  idle: { arcs: 1, drawn: 1, inner: 0.87 },
-  queued: { arcs: 1, drawn: 1, inner: 0.84 },
-  completed: { arcs: 1, drawn: 1, inner: 0.78 },
-  running: { arcs: 1, drawn: 0.72, inner: 0.8 },
-  recovering: { arcs: 2, drawn: 0.7, inner: 0.8 },
-  waiting: { arcs: 4, drawn: 0.6, inner: 0.8 },
-  failed: { arcs: 3, drawn: 0.78, inner: 0.8 },
-}
-
 /** The ring on the floor that carries a state: it turns while work runs and pulses while it waits. */
 function StateRing({ activity }: { activity: Activity }) {
   const ring = useRef<Group>(null)
   const reduced = useContext(ReducedMotion)
   const color = useGlow(activity)
-  const { arcs, drawn, inner } = RING[activity]
+  const { arcs, drawn, inner } = activityRing[activity]
   const turning = !reduced && (activity === 'running' || activity === 'recovering')
 
   useFrame(({ clock }, delta) => {
@@ -168,7 +158,8 @@ export function Station({ at, walkerId, name, status, selected, onSelect, plateA
     const py = (1 - anchor.y) * 0.5 * size.height
     const insets = hudInsets(size.width, size.height, useConsole.getState().focus.kind !== 'overview')
     if (element.offsetWidth) reach.current = element.offsetWidth / 2
-    const clear = px > insets.left && px < size.width - insets.right && py - 20 > insets.top && feet < size.height - insets.bottom
+    const clear =
+      px > insets.left && px < size.width - insets.right && py - 20 > insets.top && feet < size.height - insets.bottom
     if (element.hidden === clear) element.hidden = !clear
     if (clear) {
       const placed = MathUtils.clamp(px, insets.left + reach.current, size.width - insets.right - reach.current)
@@ -257,7 +248,8 @@ export function WalkerBody({
   const down = activity === 'failed'
 
   useFrame(({ clock }, delta) => {
-    if (!body.current || !legs.current || !head.current || !eyes.current || !armLeft.current || !armRight.current) return
+    if (!body.current || !legs.current || !head.current || !eyes.current || !armLeft.current || !armRight.current)
+      return
     const t = clock.elapsedTime + phase
     const live = !reduced
     const speed = walkerOf(walkerId)?.speed ?? 0
@@ -276,7 +268,12 @@ export function WalkerBody({
     const idle = live && !down ? Math.sin(t * (working ? 6 : 1.8)) * (working ? 0.022 : 0.014) : 0
     body.current.position.y = gait > 0.1 ? Math.abs(lift) * 0.03 * gait : idle
     body.current.rotation.x = MathUtils.damp(body.current.rotation.x, down ? 0.36 : gait * 0.07, 7, delta)
-    head.current.rotation.x = MathUtils.damp(head.current.rotation.x, down ? 0.4 : activity === 'waiting' ? -0.14 : 0, 7, delta)
+    head.current.rotation.x = MathUtils.damp(
+      head.current.rotation.x,
+      down ? 0.4 : activity === 'waiting' ? -0.14 : 0,
+      7,
+      delta,
+    )
     head.current.rotation.y = live && !down && !working && gait < 0.1 ? Math.sin(t * 0.7) * 0.16 : 0
     head.current.rotation.z = live && working ? Math.sin(t * 3.2) * 0.05 : 0
     const reach = working ? -0.95 : down ? 0.18 : 0
@@ -501,9 +498,16 @@ export function PlanTable({ at, chips }: { at: Point; chips: Activity[] }) {
       {chips.map((activity, index) => {
         const angle = (index - (chips.length - 1) / 2) * 0.62
         return (
-          <mesh key={index} position={[Math.sin(angle) * 0.48, 0.76, Math.cos(angle) * 0.48 - 0.1]} rotation={[0, angle, 0]}>
+          <mesh
+            key={index}
+            position={[Math.sin(angle) * 0.48, 0.76, Math.cos(angle) * 0.48 - 0.1]}
+            rotation={[0, angle, 0]}
+          >
             <boxGeometry args={[0.24, 0.06, 0.2]} />
-            <meshBasicMaterial color={glow(activityColor[activity], activity === 'queued' ? 1 : 2.2)} toneMapped={false} />
+            <meshBasicMaterial
+              color={glow(activityColor[activity], activity === 'queued' ? 1 : 2.2)}
+              toneMapped={false}
+            />
           </mesh>
         )
       })}
