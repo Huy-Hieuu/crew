@@ -120,7 +120,7 @@ export async function startCrewServer(opts: StartOptions): Promise<CrewServer> {
     createOwnerApi({ store, tasks, crewId, ownerRef: OWNER_REF, keepAliveMs: opts.keepAliveMs ?? KEEP_ALIVE_MS }),
   )
   const sandboxServer = http.createServer(
-    createSandboxApi({ tokenSecret: secret, crewId, tasks, mcp: toolGateway.handler }),
+    createSandboxApi({ tokenSecret: secret, crewId, tasks, mcp: toolGateway.handler, logger }),
   )
   const modelServer = http.createServer(modelGateway.handler)
   const servers = [apiServer, sandboxServer, modelServer]

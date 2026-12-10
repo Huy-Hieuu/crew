@@ -4,7 +4,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { validateRunEventReport } from '@crew/contracts'
 import type { RunReportAccepted } from '@crew/contracts'
 import { verifyRunToken } from '@crew/run-token'
+import { TaskServiceError } from '@crew/task-service'
 import type { TaskService } from '@crew/task-service'
+import type { ServerLogger } from '../log.ts'
 import { HttpError, readJson, sendError, sendFailure, sendJson } from '../http.ts'
 
 export interface SandboxApiDeps {
@@ -13,6 +15,8 @@ export interface SandboxApiDeps {
   tasks: TaskService
   /** The Tool Gateway's MCP handler; it checks the run token itself. */
   mcp: (req: IncomingMessage, res: ServerResponse) => void
+  /** Refused run reports are logged with their status and reason, never their body or token. */
+  logger?: ServerLogger
   now?: () => number
 }
 
@@ -60,6 +64,12 @@ export function createSandboxApi(deps: SandboxApiDeps): (req: IncomingMessage, r
   }
 
   return (req, res) => {
-    route(req, res).catch((error: unknown) => sendFailure(res, error))
+    route(req, res).catch((error: unknown) => {
+      if (error instanceof HttpError || error instanceof TaskServiceError) {
+        const status = error instanceof HttpError ? error.status : error.code
+        deps.logger?.error('sandbox_request_refused', { path: req.url ?? '', status, reason: error.message })
+      }
+      sendFailure(res, error)
+    })
   }
 }

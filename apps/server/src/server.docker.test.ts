@@ -19,12 +19,17 @@ import type { CrewServer } from './wire.ts'
 interface Result {
   code: number
   stdout: string
+  stderr: string
 }
 
 function docker(args: string[], timeout = 120_000): Promise<Result> {
   const { promise, resolve } = Promise.withResolvers<Result>()
-  execFile('docker', args, { timeout, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) => {
-    resolve({ code: error ? (typeof error.code === 'number' ? error.code : -1) : 0, stdout: stdout.trim() })
+  execFile('docker', args, { timeout, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+    resolve({
+      code: error ? (typeof error.code === 'number' ? error.code : -1) : 0,
+      stdout: stdout.trim(),
+      stderr: stderr.trim(),
+    })
   })
   return promise
 }
@@ -132,8 +137,17 @@ describe.skipIf(skip)('the Crew server with Docker and the stand-in model', () =
       view = (await (await fetch(`${api}/tasks/${task.id}`)).json()) as TaskView
       return view.task.state === 'completed' || view.task.state === 'failed'
     }
-    await until(terminal, 240_000, 'the task to finish').catch((error: unknown) => {
-      throw new Error(`${String(error)}\nevents: ${JSON.stringify(view?.events)}\nlog:\n${logs.join('\n')}`)
+    await until(terminal, 240_000, 'the task to finish').catch(async (error: unknown) => {
+      // The Agent Runner logs why it exited; Phase 1 has no lost-run detection, so a silent exit only shows here.
+      const ids = (await docker(['ps', '--all', '--quiet', '--filter', `label=crew.crew_id=${crewId}`])).stdout
+      const sandboxLogs: string[] = []
+      for (const id of ids.split('\n').filter(Boolean)) {
+        const out = await docker(['logs', '--tail', '50', id])
+        sandboxLogs.push(`${id}:\n${out.stdout}${out.stderr}`)
+      }
+      throw new Error(
+        `${String(error)}\nevents: ${JSON.stringify(view?.events)}\nlog:\n${logs.join('\n')}\nsandboxes:\n${sandboxLogs.join('\n')}`,
+      )
     })
     const done = view!
     const diagnostics = `outcome ${done.task.outcome}; model problems ${JSON.stringify(model!.problems())}; events ${JSON.stringify(done.events.map((e) => e.type))}`
