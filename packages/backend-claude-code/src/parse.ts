@@ -12,7 +12,7 @@ export interface ParserContext {
   sessionId: string
   /** Builds the private session reference from the CLI's session id. */
   sessionRef(sessionId: string): SessionRef
-  /** A turn id for a result that carries no `uuid`; default a random UUID. */
+  /** A turn id for a result that carries no `uuid`; default a random UUID. Given the `turn_` prefix when it lacks one. */
   newTurnId?: () => string
 }
 
@@ -32,6 +32,14 @@ function isObject(value: unknown): value is Json {
 
 function count(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
+}
+
+// Contract ids are `<prefix>_<chars>` (docs/contracts/README.md). The CLI's tool_use ids (`toolu_01...`) already
+// have that shape; its result `uuid` does not. An id that lacks the shape gets the prefix, the rest made safe.
+const CONTRACT_ID = /^[a-z][a-z0-9]*_[A-Za-z0-9_-]+$/
+
+function contractId(prefix: string, raw: string): string {
+  return CONTRACT_ID.test(raw) ? raw : `${prefix}_${raw.replace(/[^A-Za-z0-9_-]/g, '-')}`
 }
 
 /** One `usage` event from `result.modelUsage`, never adding the enclosing aggregate `usage`, which counts the same work. */
@@ -89,7 +97,7 @@ export function createParser(ctx: ParserContext): Parser {
           if (part.type === 'text' && typeof part.text === 'string' && part.text.trim() !== '') {
             events.push({ type: 'output', text: part.text })
           } else if (part.type === 'tool_use' && typeof part.name === 'string') {
-            const callId = typeof part.id === 'string' ? part.id : randomUUID()
+            const callId = contractId('call', typeof part.id === 'string' && part.id !== '' ? part.id : randomUUID())
             events.push({
               type: 'tool_call',
               call_id: callId,
@@ -104,14 +112,21 @@ export function createParser(ctx: ParserContext): Parser {
         const events: RunEvent[] = []
         for (const part of content(value)) {
           if (part.type === 'tool_result' && typeof part.tool_use_id === 'string') {
-            events.push({ type: 'tool_result', call_id: part.tool_use_id, ok: part.is_error !== true })
+            events.push({
+              type: 'tool_result',
+              call_id: contractId('call', part.tool_use_id),
+              ok: part.is_error !== true,
+            })
           }
         }
         return events
       }
       case 'result': {
         terminal = true
-        const turnId = typeof value.uuid === 'string' && value.uuid !== '' ? value.uuid : newTurnId()
+        const turnId = contractId(
+          'turn',
+          typeof value.uuid === 'string' && value.uuid !== '' ? value.uuid : newTurnId(),
+        )
         const events: RunEvent[] = []
         if (isObject(value.modelUsage) && Object.keys(value.modelUsage).length > 0) {
           events.push(usageEvent(value.modelUsage, turnId))
